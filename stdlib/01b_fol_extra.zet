@@ -1,0 +1,183 @@
+-- =============================================================================
+-- Zet Standard Library 01b: Extended Pure-FOL Tactic & Congruence Helpers
+-- =============================================================================
+-- Kept separate from `01_fol.zet` so Gate 1's frozen `01_fol.zet` & `02_cantor.zet`
+-- certificates and SHA-256 digests remain untouched. Strictly `budget [FOL]`.
+
+import "01_fol.zet";
+
+budget [FOL] {
+
+  -- Conjunction & Biconditional
+  theorem an_ii (ph ps: wff) (h1: ph) (h2: ps): ph /\ ps :=
+    ax_mp(; h2, ax_mp(; h1, an_i(ph, ps)));
+
+  theorem an_li (ph ps: wff) (h: ph /\ ps): ph :=
+    ax_mp(; h, an_l(ph, ps));
+
+  theorem an_ri (ph ps: wff) (h: ph /\ ps): ps :=
+    ax_mp(; h, an_r(ph, ps));
+
+  theorem bi_ii (ph ps: wff) (h1: ph -> ps) (h2: ps -> ph): ph <-> ps :=
+    ax_mp(; h2, ax_mp(; h1, bi_i(ph, ps)));
+
+  theorem bi_id (ph ps ch: wff) (h1: ph -> ps -> ch) (h2: ph -> ch -> ps): ph -> (ps <-> ch) :=
+    mpd(; h2, syl(; h1, bi_i(ps, ch)));
+
+  theorem mpbi (ph ps: wff) (h1: ph) (h2: ph <-> ps): ps :=
+    ax_mp(; h1, ax_mp(; h2, bi_l(ph, ps)));
+
+  theorem mpbir (ph ps: wff) (h1: ps) (h2: ph <-> ps): ph :=
+    ax_mp(; h1, ax_mp(; h2, bi_r(ph, ps)));
+
+  theorem bisym (ph ps: wff) (h: ph <-> ps): ps <-> ph :=
+    bi_ii(; ax_mp(; h, bi_r(ph, ps)), ax_mp(; h, bi_l(ph, ps)));
+
+  theorem bisymd (ph ps ch: wff) (h: ph -> (ps <-> ch)): ph -> (ch <-> ps) :=
+    bi_id(; bi_rd(; h), bi_ld(; h));
+
+  theorem bitr (ph ps ch: wff) (h1: ph <-> ps) (h2: ps <-> ch): ph <-> ch :=
+    bi_ii(;
+      syl(; ax_mp(; h1, bi_l(ph, ps)), ax_mp(; h2, bi_l(ps, ch))),
+      syl(; ax_mp(; h2, bi_r(ps, ch)), ax_mp(; h1, bi_r(ph, ps)))
+    );
+
+  theorem bitrd (ph ps ch th: wff) (h1: ph -> (ps <-> ch)) (h2: ph -> (ch <-> th)): ph -> (ps <-> th) :=
+    bi_id(; syld(; bi_ld(; h1), bi_ld(; h2)), syld(; bi_rd(; h2), bi_rd(; h1)));
+
+  -- Disjunction (\/) (`wo(ph, ps) := ~ph -> ps`)
+  theorem or_il (ph ps: wff): ph -> (ph \/ ps) :=
+    conv(ph -> (ph \/ ps), pm2_24(ph, ps));
+
+  theorem or_ir (ph ps: wff): ps -> (ph \/ ps) :=
+    conv(ps -> (ph \/ ps), ax_1(ps, ~ph));
+
+  theorem or_ild (ph ps ch: wff) (h: ph -> ps): ph -> (ps \/ ch) :=
+    syl(; h, or_il(ps, ch));
+
+  theorem or_ird (ph ps ch: wff) (h: ph -> ch): ph -> (ps \/ ch) :=
+    syl(; h, or_ir(ps, ch));
+
+  theorem or_elim (ph ps ch: wff) (h1: ph -> ch) (h2: ps -> ch): (ph \/ ps) -> ch :=
+    -- `(~ph -> ps) -> ch`: via `con3i(h1): ~ch -> ~ph`, `syl` gives `(~ph -> ps) -> ~ch -> ps`,
+    -- then `h2` gives `(~ph -> ps) -> ~ch -> ch`, then `pm2_18d` gives `(~ph -> ps) -> ch`!
+    let s1 := syl6(~ph -> ps, ~ch, ps, ch; imim1i(~ch, ~ph, ps; con3i(; h1)), h2);
+    conv((ph \/ ps) -> ch, pm2_18d(; s1));
+
+  theorem or_elimd (ph ps ch th: wff) (h1: ph -> ps -> th) (h2: ph -> ch -> th): ph -> (ps \/ ch) -> th :=
+    let s := or_elim(ps, ch, ph -> th; com12(; h1), com12(; h2));
+    com12(; s);
+
+  -- Equality transitivity & atomic congruence
+  theorem eqtr (a b c: set): a = b -> b = c -> a = c :=
+    syl(; eqcom(a, b), ax_7(b, a, c));
+
+  theorem eqtri (a b c: set) (h1: a = b) (h2: b = c): a = c :=
+    ax_mp(; h2, ax_mp(; h1, eqtr(a, b, c)));
+
+  theorem eqtrd (ph: wff) (a b c: set) (h1: ph -> a = b) (h2: ph -> b = c): ph -> a = c :=
+    mpd(; h2, syl(; h1, eqtr(a, b, c)));
+
+  theorem eq_weq_l (a b c: set): a = b -> (a = c <-> b = c) :=
+    bi_id(; ax_7(a, b, c), syl(; eqcom(a, b), ax_7(b, a, c)));
+
+  theorem eq_weq_r (a b c: set): a = b -> (c = a <-> c = b) :=
+    bi_id(; com12(; eqtr(c, a, b)), syl(; eqcom(a, b), com12(; eqtr(c, b, a))));
+
+  theorem eq_wel_l (a b c: set): a = b -> (a in c <-> b in c) :=
+    bi_id(; ax_8(a, b, c), syl(; eqcom(a, b), ax_8(b, a, c)));
+
+  theorem eq_wel_r (a b c: set): a = b -> (c in a <-> c in b) :=
+    bi_id(; ax_9(a, b, c), syl(; eqcom(a, b), ax_9(b, a, c)));
+
+  -- Propositional biconditional congruence (used by `rw` and `simp`)
+  theorem not_bi (ph ps: wff): (ph <-> ps) -> (~ph <-> ~ps) :=
+    bi_id(; syl(; bi_r(ph, ps), con3(ps, ph)), syl(; bi_l(ph, ps), con3(ph, ps)));
+
+  theorem im_bi (a b c d: wff): (a <-> b) -> (c <-> d) -> ((a -> c) <-> (b -> d)) :=
+    by {
+      intro hab hcd;
+      cases hab with ab ba;
+      cases hcd with cd dc;
+      split;
+      { intro hac hb; apply cd; apply hac; apply ba; exact hb };
+      { intro hbd ha; apply dc; apply hbd; apply ab; exact ha };
+    };
+
+  theorem an_bi (a b c d: wff): (a <-> b) -> (c <-> d) -> ((a /\ c) <-> (b /\ d)) :=
+    by {
+      intro hab hcd;
+      cases hab with ab ba;
+      cases hcd with cd dc;
+      split;
+      { intro h; cases h with ha hc; split; { apply ab; exact ha }; { apply cd; exact hc } };
+      { intro h; cases h with hb hd; split; { apply ba; exact hb }; { apply dc; exact hd } };
+    };
+
+  theorem or_bi (a b c d: wff): (a <-> b) -> (c <-> d) -> ((a \/ c) <-> (b \/ d)) :=
+    by {
+      intro hab hcd;
+      cases hab with ab ba;
+      cases hcd with cd dc;
+      split;
+      { intro h; cases h with ha hc; { left; apply ab; exact ha }; { right; apply cd; exact hc } };
+      { intro h; cases h with hb hd; { left; apply ba; exact hb }; { right; apply dc; exact hd } };
+    };
+
+  theorem bi_bi (a b c d: wff): (a <-> b) -> (c <-> d) -> ((a <-> c) <-> (b <-> d)) :=
+    by {
+      intro hab hcd;
+      cases hab with ab ba;
+      cases hcd with cd dc;
+      split;
+      { intro h; cases h with ac ca; split;
+        { intro hb; apply cd; apply ac; apply ba; exact hb };
+        { intro hd; apply ab; apply ca; apply dc; exact hd } };
+      { intro h; cases h with bd db; split;
+        { intro ha; apply dc; apply bd; apply ab; exact ha };
+        { intro hc; apply ba; apply db; apply cd; exact hc } };
+    };
+
+  theorem al_bii {x: set} (ph ps: wff x) (h: ph <-> ps): (forall x, ph) <-> (forall x, ps) :=
+    bi_ii(;
+      al_im(x, ph, ps; ax_mp(; h, bi_l(ph, ps))),
+      al_im(x, ps, ph; ax_mp(; h, bi_r(ph, ps)))
+    );
+
+  theorem al_bi {x: set} (ch: wff) (ph ps: wff x) (h: ch -> (ph <-> ps)): ch -> ((forall x, ph) <-> (forall x, ps)) :=
+    bi_id(;
+      al_imd(x, ch, ph, ps; bi_ld(; h)),
+      al_imd(x, ch, ps, ph; bi_rd(; h))
+    );
+
+  theorem ex_bi {x: set} (ch: wff) (ph ps: wff x) (h: ch -> (ph <-> ps)): ch -> ((exists x, ph) <-> (exists x, ps)) :=
+    bi_id(;
+      ex_imd(x, ch, ph, ps; bi_ld(; h)),
+      ex_imd(x, ch, ps, ph; bi_rd(; h))
+    );
+
+  theorem ex_bii {x: set} (ph ps: wff x) (h: ph <-> ps): (exists x, ph) <-> (exists x, ps) :=
+    let _fwd := ax_mp(; h, bi_l(ph, ps));
+    let _bwd := ax_mp(; h, bi_r(ph, ps));
+    let f1 := conv((exists x, ph) -> (exists x, ps), con3i(; al_im(x, ~ps, ~ph; con3i(; _fwd))));
+    let f2 := conv((exists x, ps) -> (exists x, ph), con3i(; al_im(x, ~ph, ~ps; con3i(; _bwd))));
+    bi_ii(; f1, f2);
+
+  -- Equality & negation helper combinators
+  theorem not_not_iff (ph: wff): ~~ph <-> ph :=
+    bi_ii(; notnotr(ph), notnot(ph));
+
+  theorem eq_iff_sym (a b: set): a = b <-> b = a :=
+    bi_ii(; eqcom(a, b), eqcom(b, a));
+
+  theorem not_intro (ph ps: wff): (ph -> ps) -> (ph -> ~ps) -> ~ph :=
+    by { intro h1 h2; by_contra hnn; have hp : ph := by { apply notnotr(ph); exact hnn }; have hps : ps := by { apply h1; exact hp }; have hnps : ~ps := by { apply h2; exact hp }; contradiction };
+
+  theorem absurd (ph ps: wff): ph -> ~ph -> ps :=
+    pm2_24(ph, ps);
+
+  -- Basic useful `@[simp]` lemmas (strictly FOL!)
+  @[simp] theorem simp_not_not (ph: wff): ~~ph <-> ph :=
+    not_not_iff(ph);
+
+}

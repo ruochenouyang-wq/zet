@@ -1,0 +1,7 @@
+/target
+/.zet-cache
+/tools/mm0-c
+*.vsix
+__pycache__/
+*.py[cod]
+.DS_Store

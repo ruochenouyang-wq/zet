@@ -1,0 +1,11 @@
+-- =============================================================================
+-- Zet Curated Standard Library Umbrella (`StdSet`, v0.4.0)
+-- =============================================================================
+-- Verify the entire library in one command (mandatory Dual-Oracle):
+--   zet verify stdlib/stdset.zet
+-- =============================================================================
+
+import "05_tagged_structures_and_budget_demo.zet";
+import "06_auto_demo.zet";
+import "07_stdset_algebra.zet";
+import "08_stdset_mul_rat.zet";

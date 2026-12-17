@@ -1,0 +1,78 @@
+-- =============================================================================
+-- Zet Stdlib 06: Gate 3 Proof-Producing Automation Showcase
+--   (`eq_chain`, `arith`, `tauto` — strictly zero-TCB & budget-safe)
+-- =============================================================================
+import "04_numbers_hierarchy.zet";
+
+budget [FOL] {
+  theorem auto_eq_chain_multi (a b c d e: set)
+    (h1: a = b) (h2: c = b) (h3: c = d) (h4: e = d): a = e :=
+    by { eq_chain };
+
+  theorem auto_eq_chain_mem (x y s t: set)
+    (hx: x in s) (h1: y = x) (h2: s = t): y in t :=
+    by { eq_chain };
+
+  theorem auto_eq_chain_ctx (a b c: set): a = b -> c = b -> a = c :=
+    by { intro h1 h2; eq_chain };
+
+  theorem auto_tauto_and_comm (ph ps: wff): (ph /\ ps) <-> (ps /\ ph) :=
+    by { tauto };
+
+  theorem auto_tauto_or_comm (ph ps: wff): (ph \/ ps) -> (ps \/ ph) :=
+    by { tauto };
+
+  theorem auto_tauto_distrib (ph ps ch: wff):
+    ((ph /\ ps) \/ (ph /\ ch)) -> (ph /\ (ps \/ ch)) :=
+    by { tauto };
+
+  theorem auto_tauto_eq_mix (a b c: set) (ph: wff):
+    (a = b /\ c = b) -> (c = a \/ ph) :=
+    by { tauto };
+}
+
+budget [Z] {
+  -- Weakest-footprint check: `arith` MUST NOT emit `zero_unique` (`ax_ext`)
+  -- when pure local equality suffices!
+  theorem auto_arith_fol_no_bloat (z1 z2 a b: set)
+    (hz1: is_zero(z1)) (hz2: is_zero(z2)) (hab: a = b): b = a :=
+    by { arith };
+
+  -- Multi-round congruence closure over `is_zero` and `wsucc` (`s(s(0)) = s'(s'(0'))`)
+  theorem auto_arith_zero_succ_cc (z1 z2 u1 u2 v1 v2: set)
+    (hz1: is_zero(z1)) (hz2: is_zero(z2))
+    (hs1: wsucc(z1, u1)) (hs2: wsucc(z2, u2))
+    (ht1: wsucc(u1, v1)) (ht2: wsucc(u2, v2)): v1 = v2 :=
+    by { arith };
+
+  -- Omega uniqueness + membership congruence
+  theorem auto_arith_omega_mem (w1 w2 x y: set)
+    (hw1: is_omega(w1)) (hw2: is_omega(w2)) (hxy: y = x) (hx: x in w1): y in w2 :=
+    by { arith };
+
+  -- Relational natural-number addition evaluation: `a + 0 = a`
+  theorem auto_arith_add_zero (a: Nat) (z: Zero): is_nat_add(a, z, a) :=
+    by { arith };
+
+  -- Relational natural-number addition evaluation: `0 + b = b` (via `nat_zero_add` at empty ctx)
+  theorem auto_arith_zero_add (z: Zero) (b: Nat): is_nat_add(z, b, b) :=
+    by { arith };
+
+  -- Relational natural-number addition evaluation: `1 + 2 = 3` from successor witnesses
+  theorem auto_arith_one_plus_two (z0 n1 n2 n3: set)
+    (hz: is_zero(z0)) (h1n: is_nat(n1))
+    (s01: wsucc(z0, n1)) (s12: wsucc(n1, n2)) (s23: wsucc(n2, n3)):
+    is_nat_add(n1, n2, n3) :=
+    by { arith };
+}
+
+assert_budget auto_eq_chain_multi <= [FOL];
+assert_budget auto_eq_chain_mem <= [FOL];
+assert_budget auto_tauto_distrib <= [FOL];
+assert_budget auto_tauto_eq_mix <= [FOL];
+assert_budget auto_arith_fol_no_bloat <= [FOL];
+assert_budget auto_arith_zero_succ_cc <= [BST];
+assert_budget auto_arith_omega_mem <= [BST];
+assert_budget auto_arith_add_zero <= [Z];
+assert_budget auto_arith_zero_add <= [Z];
+assert_budget auto_arith_one_plus_two <= [Z];

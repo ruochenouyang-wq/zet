@@ -1,0 +1,12 @@
+# Read-Only Upstream Verification Baseline Lockfile (Zet Project)
+# NEVER modify any file inside vendor/mm0/.
+
+repo = https://github.com/digama0/mm0.git
+path = vendor/mm0
+commit = d2ba6e7d019bdd6134dd89b477becb7fc6e71e43
+pinned_at = 2026-12-16
+purpose = Official zero-trust MM0/MMB C reference verifier (`mm0-c`) & MMB wire specification (`mm0-c/mmb.md`)
+
+# Reproducible build command for Oracle 1 (`tools/mm0-c`):
+#   clang vendor/mm0/mm0-c/main.c -O2 -Wall -o tools/mm0-c
+# (Also builds cleanly with `gcc vendor/mm0/mm0-c/main.c -O2 -Wall -o tools/mm0-c` on Linux.)

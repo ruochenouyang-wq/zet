@@ -1,0 +1,335 @@
+{
+  "config": {
+    "runs": 5,
+    "skip_lean": false,
+    "warmup": 1
+  },
+  "environment": {
+    "cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
+    "clang": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+    "cpu": "Apple M5 Pro",
+    "lean4": {
+      "installed": true,
+      "libleanshared_bytes": 183162704,
+      "size_note": "libleanshared bundles the full Lean 4 compiler, elaborator, tactic framework, LSP, and runtime alongside the kernel; it is NOT comparable 1:1 with kernel-only LOC.",
+      "version": "Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)"
+    },
+    "machine": "arm64",
+    "memory_bytes": 25769803776,
+    "metamath": {
+      "installed": false,
+      "note": "metamath CLI and set.mm are not installed locally; no Metamath timings are reported. Specification comparison uses the pinned vendor/mm0/examples/set.mm0 file only.",
+      "vendor_set_mm0": {
+        "axiom_count": 24,
+        "axioms": [
+          "ax_1",
+          "ax_2",
+          "ax_3",
+          "ax_mp",
+          "tru",
+          "ax_gen",
+          "ax_4",
+          "ax_5",
+          "ax_6",
+          "ax_7",
+          "ax_8",
+          "ax_9",
+          "ax_10",
+          "ax_11",
+          "ax_12",
+          "ax_ext",
+          "ax_rep",
+          "ax_pow",
+          "ax_un",
+          "ax_reg",
+          "ax_inf",
+          "ax_ac",
+          "ax_8b",
+          "ax_clab"
+        ],
+        "bytes": 4111,
+        "lines": 100,
+        "path": "vendor/mm0/examples/set.mm0"
+      }
+    },
+    "os": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+    "python": "3.15.2",
+    "tcb": {
+      "audit_py_bytes": 30253,
+      "audit_py_lines": 705,
+      "audit_py_sha256": "a7fb984e9854f8fa116e8d69c6a8df033d7261d9b21a68754a06eec47346ea13",
+      "audit_runtime_note": "Oracle 2 executes under the host Python 3 interpreter.",
+      "mm0_c_binary_bytes": 100456,
+      "mm0_c_source_c_lines": 2857,
+      "spec_mm0_bytes": 6896,
+      "spec_mm0_lines": 133,
+      "spec_mm0_sha256": "7dae7fd5919599c5596c506bcf6d79e9330c589f5ce8dc90d4a7c854d79d7469"
+    },
+    "zet_version": "zet 0.4.0 \u2014 Strength-Budgeted First-Order Set-Theoretic Proof Language"
+  },
+  "lean4": [
+    {
+      "cold_lean_check": {
+        "max_ms": 146.87,
+        "mean_ms": 146.11,
+        "median_ms": 146.0,
+        "min_ms": 145.53,
+        "n": 5
+      },
+      "lines": 29,
+      "name": "bench_cantor",
+      "path": "benchmarks/lean4/bench_cantor.lean",
+      "print_axioms_stdout": [
+        "'cantor_classical' depends on axioms: [propext, Classical.choice, Quot.sound]",
+        "'cantor_no_choice' does not depend on any axioms",
+        "'russell_pred' does not depend on any axioms"
+      ]
+    },
+    {
+      "cold_lean_check": {
+        "max_ms": 148.92,
+        "mean_ms": 147.85,
+        "median_ms": 147.58,
+        "min_ms": 147.45,
+        "n": 5
+      },
+      "lines": 19,
+      "name": "bench_numbers",
+      "path": "benchmarks/lean4/bench_numbers.lean",
+      "print_axioms_stdout": [
+        "'nat_add_comm_b' does not depend on any axioms",
+        "'int_add_comm_b' depends on axioms: [propext]",
+        "'int_mul_comm_b' depends on axioms: [propext]"
+      ]
+    },
+    {
+      "cold_lean_check": {
+        "max_ms": 146.18,
+        "mean_ms": 144.62,
+        "median_ms": 144.12,
+        "min_ms": 144.0,
+        "n": 5
+      },
+      "lines": 14,
+      "name": "bench_sets_peano",
+      "path": "benchmarks/lean4/bench_sets_peano.lean",
+      "print_axioms_stdout": [
+        "'peano_succ_inj_b' does not depend on any axioms",
+        "'classical_em_b' depends on axioms: [propext, Classical.choice, Quot.sound]",
+        "'choice_witness' depends on axioms: [Classical.choice]"
+      ]
+    }
+  ],
+  "zet": [
+    {
+      "artifacts": {
+        "manifest_bytes": 1463,
+        "manifest_sha256": "da70ef2e2323b9c22503124461de2940daf707b6bdbd698a2baf6739f52b3d17",
+        "mm0_bytes": 14028,
+        "mm0_sha256": "06a6dcc996e2cb525f0b413a0025ca4a334f409cb072a5d10397ab8cc4d5b18a",
+        "mmb_bytes": 11554,
+        "mmb_sha256": "8cea018f67fac067164622ecd77b37ba0a3b7d46af0d77e3339f8b6032edff25"
+      },
+      "cold_verify": {
+        "max_ms": 48.35,
+        "mean_ms": 45.08,
+        "median_ms": 44.71,
+        "min_ms": 43.67,
+        "n": 5
+      },
+      "defs": 0,
+      "name": "01_fol",
+      "oracle1_mm0c": {
+        "max_ms": 2.39,
+        "mean_ms": 2.32,
+        "median_ms": 2.32,
+        "min_ms": 2.23,
+        "n": 5
+      },
+      "oracle2_audit": {
+        "max_ms": 28.08,
+        "mean_ms": 27.34,
+        "median_ms": 27.24,
+        "min_ms": 27.0,
+        "n": 5
+      },
+      "path": "stdlib/01_fol.zet",
+      "theorems": 80,
+      "warm_verify": {
+        "max_ms": 43.28,
+        "mean_ms": 42.6,
+        "median_ms": 42.84,
+        "min_ms": 41.54,
+        "n": 5
+      }
+    },
+    {
+      "artifacts": {
+        "manifest_bytes": 2347,
+        "manifest_sha256": "66a4ea4b9aeaeaf6e33bb55d14ffc06efc78b09adde6c13d2dfa847b9eec1de4",
+        "mm0_bytes": 15949,
+        "mm0_sha256": "e6f60345ff7992031b5ee2af2be9557f39810ebc0473ac717694ba506c798159",
+        "mmb_bytes": 14787,
+        "mmb_sha256": "ace7dd5c35efeb23bfb1506c2108a8acae1c2f1dd70330e2ca7a4ce0398b01c0"
+      },
+      "cold_verify": {
+        "max_ms": 46.41,
+        "mean_ms": 45.8,
+        "median_ms": 45.65,
+        "min_ms": 45.45,
+        "n": 5
+      },
+      "defs": 8,
+      "name": "02_cantor",
+      "oracle1_mm0c": {
+        "max_ms": 2.72,
+        "mean_ms": 2.53,
+        "median_ms": 2.58,
+        "min_ms": 2.24,
+        "n": 5
+      },
+      "oracle2_audit": {
+        "max_ms": 27.7,
+        "mean_ms": 27.53,
+        "median_ms": 27.59,
+        "min_ms": 27.25,
+        "n": 5
+      },
+      "path": "stdlib/02_cantor.zet",
+      "theorems": 88,
+      "warm_verify": {
+        "max_ms": 44.08,
+        "mean_ms": 43.21,
+        "median_ms": 43.31,
+        "min_ms": 42.42,
+        "n": 5
+      }
+    },
+    {
+      "artifacts": {
+        "manifest_bytes": 8481,
+        "manifest_sha256": "afcace3c94b1e35d0dd2a9d6e3f10253a67b00a49b164113b05de4a840895211",
+        "mm0_bytes": 45361,
+        "mm0_sha256": "b8775d35db0273624788ab64d9a2df68dfdb2bf8579831e0f1df349b991572a5",
+        "mmb_bytes": 148471,
+        "mmb_sha256": "749cf0ab35acb5744231001e11dfd6e861b1c58a263ef419fd5a4a3d90abbe16"
+      },
+      "cold_verify": {
+        "max_ms": 132.59,
+        "mean_ms": 131.79,
+        "median_ms": 131.65,
+        "min_ms": 130.93,
+        "n": 5
+      },
+      "defs": 115,
+      "name": "05_tagged_structures_and_budget_demo",
+      "oracle1_mm0c": {
+        "max_ms": 3.05,
+        "mean_ms": 2.87,
+        "median_ms": 2.88,
+        "min_ms": 2.66,
+        "n": 5
+      },
+      "oracle2_audit": {
+        "max_ms": 37.95,
+        "mean_ms": 37.83,
+        "median_ms": 37.85,
+        "min_ms": 37.68,
+        "n": 5
+      },
+      "path": "stdlib/05_tagged_structures_and_budget_demo.zet",
+      "theorems": 276,
+      "warm_verify": {
+        "max_ms": 60.84,
+        "mean_ms": 57.25,
+        "median_ms": 56.36,
+        "min_ms": 55.33,
+        "n": 5
+      }
+    },
+    {
+      "artifacts": {
+        "manifest_bytes": 7535,
+        "manifest_sha256": "7ef4ed4fe0dfba7ca1bb9fdf6fe4bd22909159241a5834621d2e9b9aeeb53963",
+        "mm0_bytes": 43579,
+        "mm0_sha256": "0326d7217752b9914af8170a90192c62ce6c78c8e8211563c4d6f18c05558c1a",
+        "mmb_bytes": 146785,
+        "mmb_sha256": "cc27a4d3b3a0c6be6951402c3a1e1e3013f6b5783329951e96afb841e323a8e6"
+      },
+      "cold_verify": {
+        "max_ms": 131.56,
+        "mean_ms": 130.19,
+        "median_ms": 130.2,
+        "min_ms": 127.7,
+        "n": 5
+      },
+      "defs": 93,
+      "name": "06_auto_demo",
+      "oracle1_mm0c": {
+        "max_ms": 3.06,
+        "mean_ms": 2.88,
+        "median_ms": 2.86,
+        "min_ms": 2.74,
+        "n": 5
+      },
+      "oracle2_audit": {
+        "max_ms": 37.86,
+        "mean_ms": 37.46,
+        "median_ms": 37.39,
+        "min_ms": 37.18,
+        "n": 5
+      },
+      "path": "stdlib/06_auto_demo.zet",
+      "theorems": 267,
+      "warm_verify": {
+        "max_ms": 56.69,
+        "mean_ms": 56.04,
+        "median_ms": 56.09,
+        "min_ms": 54.9,
+        "n": 5
+      }
+    },
+    {
+      "artifacts": {
+        "manifest_bytes": 13849,
+        "manifest_sha256": "cd88ee20fa9d7fc097ee57b426448be1378fbbb1c1d692eddedd293eb3bbeaca",
+        "mm0_bytes": 68434,
+        "mm0_sha256": "c54a69b183c572e728f1aa279beff2a2e516dcdadc26cb5de3fe84ee784f7925",
+        "mmb_bytes": 763349,
+        "mmb_sha256": "2ffab46022d131d59aab79b3c148c3792317f08eb0e658466f892ecf7f440423"
+      },
+      "cold_verify": {
+        "max_ms": 1344.13,
+        "mean_ms": 1337.6,
+        "median_ms": 1340.21,
+        "min_ms": 1326.03,
+        "n": 5
+      },
+      "defs": 183,
+      "name": "stdset",
+      "oracle1_mm0c": {
+        "max_ms": 4.53,
+        "mean_ms": 4.28,
+        "median_ms": 4.36,
+        "min_ms": 3.98,
+        "n": 5
+      },
+      "oracle2_audit": {
+        "max_ms": 78.19,
+        "mean_ms": 77.09,
+        "median_ms": 76.93,
+        "min_ms": 76.46,
+        "n": 5
+      },
+      "path": "stdlib/stdset.zet",
+      "theorems": 405,
+      "warm_verify": {
+        "max_ms": 101.15,
+        "mean_ms": 100.77,
+        "median_ms": 100.68,
+        "min_ms": 100.44,
+        "n": 5
+      }
+    }
+  ]
+}

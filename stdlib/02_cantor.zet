@@ -1,0 +1,231 @@
+-- =============================================================================
+-- Zet Standard Library 02: Cantor's Theorem (Exact Axiom-Strength Audited)
+-- =============================================================================
+-- Zero-cheat, zero-sorry formalization of Cantor's Theorem proving:
+--   1. `cantor_diagonal`          : every function `f` on `a` misses a subset `d ⊆ a`
+--                                   (exact set axioms: ONLY `ax_sep`!)
+--   2. `cantor_diagonal_expanded` : expanded existential/universal conclusion
+--                                   (exact set axioms: ONLY `ax_sep`!)
+--   3. `cantor_no_surjection`     : if `p = P(a)`, no function `f` on `a` surjects onto `p`
+--                                   (exact set axioms: ONLY `ax_sep`!)
+--   4. `cantor_powerset`          : every set `a` has a powerset `p = P(a)` admitting no
+--                                   surjection from `a`
+--                                   (exact set axioms: ONLY `ax_sep, ax_pow` ⊂ BST!)
+--
+-- Strictly 0 uses of: `ax_inf`, `ax_reg`, `ax_rep`, `ax_ac`,
+--                     `ax_ext`, `ax_emp`, `ax_pair`, `ax_un`,
+--                     `ax_inacc1`, `ax_inacc2`, `ax_tg`.
+
+import "01_fol.zet";
+
+budget [FOL] {
+
+  -- Conservative relational definitions (zero new primitive terms or axioms)
+  def maps_to (f x y: set) {.p: set}: wff :=
+    exists p, (p in f) /\ wopair(x, y, p);
+
+  def single_valued (f a: set) {.x .y .z: set}: wff :=
+    forall x, (x in a) -> forall y z, (maps_to(f, x, y) /\ maps_to(f, x, z)) -> y = z;
+
+  def not_in_img (f y: set) {.z: set}: wff :=
+    exists z, maps_to(f, y, z) /\ ~(y in z);
+
+  def is_diag (d a f: set) {.x: set}: wff :=
+    forall x, (x in d) <-> ((x in a) /\ not_in_img(f, x));
+
+  def has_preimage (f a d: set) {.x: set}: wff :=
+    exists x, (x in a) /\ maps_to(f, x, d);
+
+  def has_missed_subset (a f: set) {.d: set}: wff :=
+    exists d, wsub(d, a) /\ ~has_preimage(f, a, d);
+
+  def surjects (f a b: set) {.y: set}: wff :=
+    forall y, (y in b) -> has_preimage(f, a, y);
+
+  def has_strict_powerset (a: set) {.p .f: set}: wff :=
+    exists p, wpow_rel(a, p) /\ (forall f, single_valued(f, a) -> ~surjects(f, a, p));
+
+  -- Helper: the diagonal set `d` is always a subset of `a` (pure FOL)
+  theorem diag_is_subset (d a f: set): is_diag(d, a, f) -> wsub(d, a) :=
+    fresh x;
+    let s1 := conv(
+      is_diag(d, a, f) -> forall x, (x in d) <-> ((x in a) /\ not_in_img(f, x)),
+      id(is_diag(d, a, f))
+    );
+    let step := syl(;
+      bi_l(x in d, (x in a) /\ not_in_img(f, x)),
+      imim2i((x in a) /\ not_in_img(f, x), x in a, x in d; an_l(x in a, not_in_img(f, x)))
+    );
+    let s2 := syl(; s1, al_im(x, _, _; step));
+    conv(is_diag(d, a, f) -> wsub(d, a), s2);
+
+  -- Helper: Cantor's core diagonal contradiction (pure FOL; zero set axioms!)
+  theorem cantor_diag_step {d x: set} (a f: set):
+    (single_valued(f, a) /\ is_diag(d, a, f)) -> ~((x in a) /\ maps_to(f, x, d)) :=
+    fresh y;
+    let p_gh_sv : ((single_valued(f, a) /\ is_diag(d, a, f)) /\ ((x in a) /\ maps_to(f, x, d))) -> single_valued(f, a) :=
+      an_ld(; an_l(single_valued(f, a) /\ is_diag(d, a, f), (x in a) /\ maps_to(f, x, d)));
+    let p_gh_hd : ((single_valued(f, a) /\ is_diag(d, a, f)) /\ ((x in a) /\ maps_to(f, x, d))) -> is_diag(d, a, f) :=
+      an_rd(; an_l(single_valued(f, a) /\ is_diag(d, a, f), (x in a) /\ maps_to(f, x, d)));
+    let p_gh_xa : ((single_valued(f, a) /\ is_diag(d, a, f)) /\ ((x in a) /\ maps_to(f, x, d))) -> (x in a) :=
+      an_ld(; an_r(single_valued(f, a) /\ is_diag(d, a, f), (x in a) /\ maps_to(f, x, d)));
+    let p_gh_fd : ((single_valued(f, a) /\ is_diag(d, a, f)) /\ ((x in a) /\ maps_to(f, x, d))) -> maps_to(f, x, d) :=
+      an_rd(; an_r(single_valued(f, a) /\ is_diag(d, a, f), (x in a) /\ maps_to(f, x, d)));
+
+    -- Unfold `is_diag(d, a, f)` at `x`
+    let p_gh_iff := al_i_elim_d(x, _, _; conv(
+      ((single_valued(f, a) /\ is_diag(d, a, f)) /\ ((x in a) /\ maps_to(f, x, d))) ->
+        forall x, (x in d) <-> ((x in a) /\ not_in_img(f, x)),
+      p_gh_hd
+    ));
+
+    -- Unfold `single_valued(f, a)` at `(x, y, d)` (all distinct bound vars, disjoint from `a, f`)
+    let sv0 := conv(
+      ((single_valued(f, a) /\ is_diag(d, a, f)) /\ ((x in a) /\ maps_to(f, x, d))) ->
+        forall x, (x in a) -> forall y d, (maps_to(f, x, y) /\ maps_to(f, x, d)) -> y = d,
+      p_gh_sv
+    );
+    let sv1 := mpd(; p_gh_xa, al_i_elim_d(x, _, _; sv0));
+    let sv2 := al_i_elim_d(y, _, _; sv1);
+    let sv3 := al_i_elim_d(d, _, _; sv2);
+    -- `sv3 : GH -> (maps_to(f, x, y) /\ maps_to(f, x, d)) -> y = d`
+
+    -- Part 1: show `GH -> ~(x in d)`
+    let w_to_eq : ((single_valued(f, a) /\ is_diag(d, a, f)) /\ ((x in a) /\ maps_to(f, x, d))) ->
+        (maps_to(f, x, y) /\ ~(x in y)) -> y = d :=
+      exp(; mpd(;
+        an_id(;
+          an_ld(; an_r((single_valued(f, a) /\ is_diag(d, a, f)) /\ ((x in a) /\ maps_to(f, x, d)), maps_to(f, x, y) /\ ~(x in y))),
+          syl(; an_l((single_valued(f, a) /\ is_diag(d, a, f)) /\ ((x in a) /\ maps_to(f, x, d)), maps_to(f, x, y) /\ ~(x in y)), p_gh_fd)
+        ),
+        syl(; an_l((single_valued(f, a) /\ is_diag(d, a, f)) /\ ((x in a) /\ maps_to(f, x, d)), maps_to(f, x, y) /\ ~(x in y)), sv3)
+      ));
+    -- From `y = d` and `~(x in y)`, derive `~(x in d)`
+    let w_to_nxd : ((single_valued(f, a) /\ is_diag(d, a, f)) /\ ((x in a) /\ maps_to(f, x, d))) ->
+        (maps_to(f, x, y) /\ ~(x in y)) -> ~(x in d) :=
+      exp(; mtd(;
+        an_rd(; an_r((single_valued(f, a) /\ is_diag(d, a, f)) /\ ((x in a) /\ maps_to(f, x, d)), maps_to(f, x, y) /\ ~(x in y))),
+        syl(; imp(; w_to_eq), syl(; eqcom(y, d), ax_9(d, y, x)))
+      ));
+    -- Discharge `exists y, maps_to(f, x, y) /\ ~(x in y)` (which is `not_in_img(f, x)`)
+    let nim_to_nxd := conv(
+      ((single_valued(f, a) /\ is_diag(d, a, f)) /\ ((x in a) /\ maps_to(f, x, d))) -> not_in_img(f, x) -> ~(x in d),
+      ex_elimd(y, _, _, _; w_to_nxd)
+    );
+    let xd_to_nim := syl6(; bi_ld(; p_gh_iff), an_r(x in a, not_in_img(f, x)));
+    let p_nxd := pm2_01d(; syld(; xd_to_nim, nim_to_nxd));
+
+    -- Part 2: show `GH -> (x in d)`
+    let p_nim := conv(
+      ((single_valued(f, a) /\ is_diag(d, a, f)) /\ ((x in a) /\ maps_to(f, x, d))) -> not_in_img(f, x),
+      syl(; an_id(; p_gh_fd, p_nxd), ex_intro(d, maps_to(f, x, d) /\ ~(x in d)))
+    );
+    let p_xd := mpbird(; an_id(; p_gh_xa, p_nim), p_gh_iff);
+
+    -- Contradiction: `G -> ~H`
+    pm2_65d(; exp(; p_xd), exp(; p_nxd));
+
+  -- Helper: `single_valued(f, a) /\ is_diag(d, a, f) -> wsub(d, a) /\ ~has_preimage(f, a, d)` (pure FOL)
+  theorem cantor_diag_witness {d: set} (a f: set):
+    (single_valued(f, a) /\ is_diag(d, a, f)) -> (wsub(d, a) /\ ~has_preimage(f, a, d)) :=
+    fresh x;
+    let p_sub := syl(; an_r(single_valued(f, a), is_diag(d, a, f)), diag_is_subset(d, a, f));
+    let p_all := al_gd(x, _, _; cantor_diag_step(d, x, a, f));
+    let p_nhit := conv(
+      (single_valued(f, a) /\ is_diag(d, a, f)) -> ~has_preimage(f, a, d),
+      syl(; p_all, al_not_to_not_ex(x, (x in a) /\ maps_to(f, x, d)))
+    );
+    an_id(; p_sub, p_nhit);
+
+}
+
+budget [BST] {
+
+  -- 1. Cantor's Diagonal Theorem (compact closed form; uses ONLY `FOL + ax_sep`)
+  theorem cantor_diagonal (a f: set): single_valued(f, a) -> has_missed_subset(a, f) :=
+    fresh d x;
+    let d_exists := conv(
+      exists d, is_diag(d, a, f),
+      ax_sep(d, x, a, not_in_img(f, x))
+    );
+    let step := exp(; conv(
+      (single_valued(f, a) /\ is_diag(d, a, f)) -> has_missed_subset(a, f),
+      syl(; cantor_diag_witness(d, a, f), ex_intro(d, wsub(d, a) /\ ~has_preimage(f, a, d)))
+    ));
+    let elim := ex_elimd(d, _, _, _; step);
+    ax_mp(; d_exists, com12(; elim));
+
+  -- 2. Cantor's Diagonal Theorem (fully expanded existential/universal conclusion)
+  theorem cantor_diagonal_expanded {d x: set} (a f: set):
+    single_valued(f, a) -> exists d, wsub(d, a) /\ ~(exists x, (x in a) /\ maps_to(f, x, d)) :=
+    conv(
+      single_valued(f, a) -> exists d, wsub(d, a) /\ ~(exists x, (x in a) /\ maps_to(f, x, d)),
+      cantor_diagonal(a, f)
+    );
+
+  -- 3. No surjection onto any powerset `p` of `a` (uses ONLY `FOL + ax_sep`)
+  theorem cantor_no_surjection (a p f: set):
+    wpow_rel(a, p) -> single_valued(f, a) -> ~surjects(f, a, p) :=
+    fresh d;
+    let h_in_p := syl(;
+      conv(
+        wpow_rel(a, p) -> forall d, (d in p) <-> wsub(d, a),
+        id(wpow_rel(a, p))
+      ),
+      syl(; sp(d, (d in p) <-> wsub(d, a)), bi_r(d in p, wsub(d, a)))
+    );
+    let h_pre := syl(;
+      conv(
+        surjects(f, a, p) -> forall d, (d in p) -> has_preimage(f, a, d),
+        id(surjects(f, a, p))
+      ),
+      sp(d, (d in p) -> has_preimage(f, a, d))
+    );
+    -- From `(wsub(d, a) /\ ~has_preimage(f, a, d)) /\ wpow_rel(a, p)` and `surjects(f, a, p)`: contradiction!
+    let c_sub := an_ld(; an_l(wsub(d, a) /\ ~has_preimage(f, a, d), wpow_rel(a, p)));
+    let c_nhit := an_rd(; an_l(wsub(d, a) /\ ~has_preimage(f, a, d), wpow_rel(a, p)));
+    let c_pow := an_r(wsub(d, a) /\ ~has_preimage(f, a, d), wpow_rel(a, p));
+    let c_dp := mpd(; c_sub, syl(; c_pow, h_in_p));
+    let c_sur_to_hit := mpd(; c_dp, a1i(_, (wsub(d, a) /\ ~has_preimage(f, a, d)) /\ wpow_rel(a, p); com12(; h_pre)));
+    let c_nsur := mtd(; c_nhit, c_sur_to_hit);
+    let elim := conv(
+      has_missed_subset(a, f) -> wpow_rel(a, p) -> ~surjects(f, a, p),
+      ex_elim(d, _, _; exp(; c_nsur))
+    );
+    com12(; syl(; cantor_diagonal(a, f), elim));
+
+  -- 4. Full Cantor's Powerset Theorem (uses ONLY `FOL + ax_sep + ax_pow` ⊂ BST!)
+  theorem cantor_powerset_closed (a: set): has_strict_powerset(a) :=
+    fresh q f y z;
+    let p_exists := conv(
+      exists q, wpow_rel(a, q),
+      ax_pow(q, y, z, a)
+    );
+    let body := an_id(;
+      id(wpow_rel(a, q)),
+      al_gd(f, _, _; cantor_no_surjection(a, q, f))
+    );
+    let q_to_goal := conv(
+      wpow_rel(a, q) -> has_strict_powerset(a),
+      syl(; body, ex_intro(q, wpow_rel(a, q) /\ (forall f, single_valued(f, a) -> ~surjects(f, a, q))))
+    );
+    ax_mp(; p_exists, ex_elim(q, _, _; q_to_goal));
+
+  theorem cantor_powerset {p f: set} (a: set):
+    exists p, wpow_rel(a, p) /\ (forall f, single_valued(f, a) -> ~surjects(f, a, p)) :=
+    conv(
+      exists p, wpow_rel(a, p) /\ (forall f, single_valued(f, a) -> ~surjects(f, a, p)),
+      cantor_powerset_closed(a)
+    );
+
+}
+
+-- Independent machine-enforced axiom-strength assertions (also enforced by Oracle 2!)
+assert_budget diag_is_subset           <= [FOL];
+assert_budget cantor_diag_step         <= [FOL];
+assert_budget cantor_diag_witness      <= [FOL];
+assert_budget cantor_diagonal          <= [ax_sep];
+assert_budget cantor_diagonal_expanded <= [ax_sep];
+assert_budget cantor_no_surjection     <= [ax_sep];
+assert_budget cantor_powerset_closed   <= [ax_sep, ax_pow];
+assert_budget cantor_powerset          <= [ax_sep, ax_pow];

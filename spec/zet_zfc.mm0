@@ -1,0 +1,133 @@
+-- =============================================================================
+-- Zet Phase 0 Base Specification: `zet_zfc.mm0`
+-- =============================================================================
+-- First-Order Logic + Independent-Basis ZFC + Pluggable Inaccessible / TG Ladder
+-- Target zero-trust verifier: official upstream `mm0-c` (vendor/mm0 @ d2ba6e7d)
+--
+-- Axiom Tier Table (27 axioms = 14 FOL + 13 Set; strictly monotonic weak subsystems!):
+--   FOL      : ax_1, ax_2, ax_3, ax_mp, ax_gen, ax_4, ax_5, ax_6, ax_7,
+--              ax_8, ax_9, ax_10, ax_11, ax_12
+--   BST      : FOL + ax_ext, ax_emp, ax_pair, ax_un, ax_pow, ax_sep
+--   Z        : BST + ax_inf                   (Zermelo: NO Reg, NO Rep, NO AC)
+--   Z_Reg    : Z + ax_reg
+--   ZF       : Z_Reg + ax_rep                 (Adds Replacement schema)
+--   ZFC      : ZF + ax_ac                     (Adds Choice via Kuratowski pairs)
+--   Inacc(1) : ZFC + ax_inacc1                (1 infinite Grothendieck universe)
+--   Inacc(2) : Inacc(1) + ax_inacc2           (2 nested Grothendieck universes)
+--   TG       : Inacc(2) + ax_tg               (Tarski-Grothendieck universes; monotonic superset)
+-- =============================================================================
+
+delimiter $ ( [ { ~ $ $ } ] ) $;
+
+-- -----------------------------------------------------------------------------
+-- 1. Classical Propositional Logic (FOL base)
+-- -----------------------------------------------------------------------------
+strict provable sort wff;
+term wi (ph ps: wff): wff; infixr wi: $->$ prec 25;
+term wn (ph: wff): wff; prefix wn: $~$ prec 41;
+
+axiom ax_1 (ph ps: wff): $ ph -> ps -> ph $;
+axiom ax_2 (ph ps ch: wff): $ (ph -> ps -> ch) -> (ph -> ps) -> ph -> ch $;
+axiom ax_3 (ph ps: wff): $ (~ph -> ~ps) -> ps -> ph $;
+axiom ax_mp (ph ps: wff): $ ph $ > $ ph -> ps $ > $ ps $;
+
+def wb (ph ps: wff): wff = $ ~((ph -> ps) -> ~(ps -> ph)) $;
+infixl wb: $<->$ prec 20;
+
+def wa (ph ps: wff): wff = $ ~(ph -> ~ps) $;
+infixl wa: $/\$ prec 34;
+
+def wo (ph ps: wff): wff = $ ~ph -> ps $;
+infixl wo: $\/$ prec 30;
+
+-- -----------------------------------------------------------------------------
+-- 2. First-Order Logic with Equality & Membership (FOL base)
+-- -----------------------------------------------------------------------------
+pure sort set;
+term wal {x: set} (ph: wff x): wff; prefix wal: $A.$ prec 41;
+
+def wex {x: set} (ph: wff x): wff = $ ~(A. x ~ph) $;
+prefix wex: $E.$ prec 41;
+
+axiom ax_gen {x: set} (ph: wff x): $ ph $ > $ A. x ph $;
+axiom ax_4 {x: set} (ph ps: wff x): $ A. x (ph -> ps) -> A. x ph -> A. x ps $;
+axiom ax_5 {x: set} (ph: wff): $ ph -> A. x ph $;
+
+term weq (a b: set): wff; infixl weq: $=s$ prec 50;
+term wel (a b: set): wff; infixl wel: $es.$ prec 50;
+
+def weu {x .y: set} (ph: wff x): wff = $ E. y A. x (ph <-> x =s y) $;
+prefix weu: $E!$ prec 41;
+
+axiom ax_6 {x: set} (a: set): $ E. x (x =s a) $;
+axiom ax_7 (a b c: set): $ a =s b -> a =s c -> b =s c $;
+axiom ax_8 (a b c: set): $ a =s b -> a es. c -> b es. c $;
+axiom ax_9 (a b c: set): $ a =s b -> c es. a -> c es. b $;
+axiom ax_10 {x: set} (ph: wff x): $ ~(A. x ph) -> A. x ~(A. x ph) $;
+axiom ax_11 {x y: set} (ph: wff x y): $ A. x A. y ph -> A. y A. x ph $;
+axiom ax_12 {x: set} (a: set) (ph: wff x): $ x =s a -> ph -> A. x (x =s a -> ph) $;
+
+-- -----------------------------------------------------------------------------
+-- 3. Pure FOL Helper Predicates (Conservative Definitions — Zero New Axioms)
+-- -----------------------------------------------------------------------------
+def wsub {.z: set} (a b: set): wff = $ A. z (z es. a -> z es. b) $;
+def wemp {.z: set} (e: set): wff = $ A. z ~(z es. e) $;
+def wsing {.z: set} (a s: set): wff = $ A. z (z es. s <-> z =s a) $;
+def wpair {.z: set} (a b p: set): wff = $ A. z (z es. p <-> (z =s a \/ z =s b)) $;
+def wopair {.s .t: set} (a b p: set): wff =
+  $ E. s E. t (wsing a s /\ wpair a b t /\ wpair s t p) $;
+def wsucc {.z: set} (a b: set): wff = $ A. z (z es. b <-> (z es. a \/ z =s a)) $;
+def wpow_rel {.y: set} (a p: set): wff = $ A. y (y es. p <-> wsub y a) $;
+def winductive {.y .z: set} (x: set): wff =
+  $ E. y (y es. x /\ wemp y) /\ A. y (y es. x -> E. z (z es. x /\ wsucc y z)) $;
+
+-- Bourbaki / Grothendieck Universe predicate (infinite strongly inaccessible V_kappa in ZFC)
+def wgroth {.x .y .z .i .f .v .p .w: set} (u: set): wff =
+  $ (A. x (x es. u -> A. y (y es. x -> y es. u))) /\
+    (A. x (x es. u -> A. y (y es. u -> E. p (p es. u /\ wpair x y p)))) /\
+    (A. x (x es. u -> E. p (p es. u /\ wpow_rel x p))) /\
+    (A. i (i es. u -> A. f (
+      A. x (x es. i -> E! y (y es. u /\ E. p (p es. f /\ wopair x y p))) ->
+      E. v (v es. u /\ A. z (z es. v <->
+        E. x (x es. i /\ E. y (y es. u /\ z es. y /\ E. p (p es. f /\ wopair x y p)))))))) /\
+    E. w (w es. u /\ winductive w) $;
+
+-- -----------------------------------------------------------------------------
+-- 4. Independent ZFC Axiom Basis (Separates BST / Z / ZF / ZFC Cleanly!)
+-- -----------------------------------------------------------------------------
+-- [BST / Tier 0a]
+axiom ax_ext {x: set} (a b: set): $ A. x (x es. a <-> x es. b) -> a =s b $;
+axiom ax_emp {x y: set}: $ E. x A. y ~(y es. x) $;
+axiom ax_pair {x y: set} (a b: set): $ E. x A. y (y es. x <-> (y =s a \/ y =s b)) $;
+axiom ax_un {x y z: set} (a: set): $ E. x A. y (y es. x <-> E. z (y es. z /\ z es. a)) $;
+axiom ax_pow {x y z: set} (a: set): $ E. x A. y (y es. x <-> A. z (z es. y -> z es. a)) $;
+axiom ax_sep {x y: set} (a: set) (ph: wff y): $ E. x A. y (y es. x <-> (y es. a /\ ph)) $;
+
+-- [Z / Tier 0b: Zermelo Set Theory — NO Replacement, NO Choice, NO Regularity]
+axiom ax_inf {x: set}: $ E. x (winductive x) $;
+
+-- [Z_Reg / Tier 0b+: Foundation]
+axiom ax_reg {x y: set} (a: set):
+  $ E. x (x es. a) -> E. x (x es. a /\ A. y (y es. x -> ~(y es. a))) $;
+
+-- [ZF / Tier 0c: Replacement Schema]
+axiom ax_rep {x y z: set} (a: set) (ph: wff y z):
+  $ A. y (y es. a -> E. x A. z (ph -> z =s x)) ->
+    E. x A. z (z es. x <-> E. y (y es. a /\ ph)) $;
+
+-- [ZFC / Tier 0d: Axiom of Choice via Kuratowski ordered-pair choice function (valid even without ax_reg!)]
+axiom ax_ac {f y z p: set} (a: set):
+  $ E. f A. y (y es. a -> E. z (z es. y) ->
+    E! z (z es. y /\ E. p (p es. f /\ wopair y z p))) $;
+
+-- -----------------------------------------------------------------------------
+-- 5. Pluggable Inaccessible Cardinal / Tarski-Grothendieck Ladder (Opt-in!)
+-- -----------------------------------------------------------------------------
+-- [Tier 1: ZFC + 1 strongly inaccessible cardinal]
+axiom ax_inacc1 {u: set}: $ E. u (wgroth u) $;
+
+-- [Tier 2: ZFC + 2 strongly inaccessible cardinals]
+axiom ax_inacc2 {u v: set}: $ E. u E. v (wgroth u /\ wgroth v /\ u es. v) $;
+
+-- [Tier TG: Tarski-Grothendieck Set Theory (proper class of inaccessibles)]
+axiom ax_tg {u: set} (a: set): $ E. u (a es. u /\ wgroth u) $;

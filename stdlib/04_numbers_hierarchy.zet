@@ -1,0 +1,949 @@
+-- =============================================================================
+-- Zet Standard Library 04: True-Inclusion `ℕ ⊆ ℤ ⊆ ℚ` Zero-Coercion Arithmetic
+-- =============================================================================
+-- Verified strictly inside `budget [Z]` (0 `ax_reg`, 0 `ax_rep`, 0 `ax_ac`).
+--
+-- Construction (canonical disjoint tagging — literal set inclusion, zero casts):
+--   - `ℕ` (`is_nat`) : von Neumann naturals `0, 1, 2, ...` (`ω`)
+--   - `ℤ` (`is_int`) : `ℕ ∪ { (ω, k) | k ∈ ℕ }` where `(ω, k)` encodes `-(k+1)`
+--                      (`nat_int_disjoint` proved WITHOUT `ax_reg`!)
+--   - `ℚ` (`is_rat`) : `ℤ ∪ { (P(ω), (p, q)) | p ∈ ℤ, q ≥ 2, gcd(|p|, q) = 1 }`
+--                      (`int_frac_disjoint` proved WITHOUT `ax_reg`!)
+
+import "03_sets_and_nats.zet";
+
+budget [FOL] {
+
+  -- ---------------------------------------------------------------------------
+  -- 1. Kuratowski Ordered-Pair Structural Helpers (pure FOL)
+  -- ---------------------------------------------------------------------------
+  def has_sing_mem (a p: set) {.s: set}: wff := exists s, wsing(a, s) /\ (s in p);
+
+  def opair_inner (a b p s: set) {.t: set}: wff :=
+    exists t, (wsing(a, s) /\ wpair(a, b, t)) /\ wpair(s, t, p);
+
+  def opair_wrap (a b p: set) {.s: set}: wff := exists s, opair_inner(a, b, p, s);
+
+  theorem opair_to_wrap {s t: set} (a b p: set): wopair(a, b, p) -> opair_wrap(a, b, p) :=
+    by {
+      intro hp;
+      have h1 : exists s, exists t, (wsing(a, s) /\ wpair(a, b, t)) /\ wpair(s, t, p) := by { exact hp };
+      have h2 : opair_wrap(a, b, p) := by {
+        have c1 : exists s, opair_inner(a, b, p, s) := by { exact h1 };
+        exact c1;
+      };
+      exact h2;
+    };
+
+  theorem opair_sing_mem (a b p: set): wopair(a, b, p) -> has_sing_mem(a, p) :=
+    fresh s0 t0;
+    let base : wopair(a, b, p) -> opair_wrap(a, b, p) := opair_to_wrap(s0, t0, a, b, p);
+    by {
+      intro hp;
+      have hw : opair_wrap(a, b, p) := by { apply base; exact hp };
+      cases hw with s hs;
+      cases hs with t ht;
+      cases ht with hst hpt;
+      cases hst with hsa hab;
+      use s;
+      split;
+      { exact hsa };
+      { have hb : (s in p) <-> (s = s \/ s = t) := by { apply pair_iff(s, s, t, p); exact hpt }; rw [hb]; left; refl };
+    };
+
+  theorem sing_eq_elem (a b s: set): wsing(a, s) -> wsing(b, s) -> a = b :=
+    by {
+      intro ha hb;
+      have h1 : (a in s) <-> a = a := by { apply sing_iff(a, a, s); exact ha };
+      have h2 : (a in s) <-> a = b := by { apply sing_iff(a, b, s); exact hb };
+      have has : a in s := by { rw [h1]; refl };
+      rw [h2] at has;
+      exact has;
+    };
+
+  theorem sing_eq_pair (a b c s: set): wsing(a, s) -> wpair(b, c, s) -> a = b :=
+    by {
+      intro ha hp;
+      have h1 : (b in s) <-> b = a := by { apply sing_iff(b, a, s); exact ha };
+      have h2 : (b in s) <-> (b = b \/ b = c) := by { apply pair_iff(b, b, c, s); exact hp };
+      have hbs : b in s := by { rw [h2]; left; refl };
+      rw [h1] at hbs;
+      apply eqcom(b, a);
+      exact hbs;
+    };
+
+  -- Kuratowski first-projection injectivity: `(a1, b1) = (a2, b2) -> a1 = a2` (pure FOL!)
+  theorem opair_fst_eq (a1 b1 a2 b2 p: set): wopair(a1, b1, p) -> wopair(a2, b2, p) -> a1 = a2 :=
+    fresh s0 t0;
+    let w1 : wopair(a1, b1, p) -> opair_wrap(a1, b1, p) := opair_to_wrap(s0, t0, a1, b1, p);
+    let w2 : wopair(a2, b2, p) -> opair_wrap(a2, b2, p) := opair_to_wrap(s0, t0, a2, b2, p);
+    by {
+      intro hp1 hp2;
+      have hu1 : opair_wrap(a1, b1, p) := by { apply w1; exact hp1 };
+      have hu2 : opair_wrap(a2, b2, p) := by { apply w2; exact hp2 };
+      cases hu1 with s1 hs1;
+      cases hs1 with t1 ht1;
+      cases ht1 with hst1 hp_1;
+      cases hst1 with hsa1 htb1;
+      cases hu2 with s2 hs2;
+      cases hs2 with t2 ht2;
+      cases ht2 with hst2 hp_2;
+      cases hst2 with hsa2 htb2;
+      have hs1_in : s1 in p := by { have hb : (s1 in p) <-> (s1 = s1 \/ s1 = t1) := by { apply pair_iff(s1, s1, t1, p); exact hp_1 }; rw [hb]; left; refl };
+      have hcase : (s1 in p) <-> (s1 = s2 \/ s1 = t2) := by { apply pair_iff(s1, s2, t2, p); exact hp_2 };
+      rw [hcase] at hs1_in;
+      cases hs1_in with heqs heqt;
+      { have hsa2_1 : wsing(a2, s1) := by { intro z; rw [heqs]; apply sing_iff(z, a2, s2); exact hsa2 }; apply sing_eq_elem(a1, a2, s1); { exact hsa1 }; { exact hsa2_1 } };
+      { have htb2_1 : wpair(a2, b2, s1) := by { intro z; rw [heqt]; apply pair_iff(z, a2, b2, t2); exact htb2 }; apply sing_eq_pair(a1, a2, b2, s1); { exact hsa1 }; { exact htb2_1 } };
+    };
+
+  theorem opair_eq_r (a b p q: set): p = q -> wopair(a, b, p) -> wopair(a, b, q) :=
+    fresh s0 t0;
+    let wr : wopair(a, b, p) -> opair_wrap(a, b, p) := opair_to_wrap(s0, t0, a, b, p);
+    by {
+      intro hpq hp;
+      have hw : opair_wrap(a, b, p) := by { apply wr; exact hp };
+      cases hw with s hs;
+      cases hs with t ht;
+      cases ht with hst hpt;
+      cases hst with hsa htb;
+      have hqt : wpair(s, t, q) := by { intro z; rw [<- hpq]; apply pair_iff(z, s, t, p); exact hpt };
+      apply opair_intro(s, t, a, b, q);
+      { exact hsa };
+      { exact htb };
+      { exact hqt };
+    };
+
+  theorem opair_eq_l (a1 a2 b p: set): a1 = a2 -> wopair(a1, b, p) -> wopair(a2, b, p) :=
+    fresh s0 t0;
+    let wr : wopair(a1, b, p) -> opair_wrap(a1, b, p) := opair_to_wrap(s0, t0, a1, b, p);
+    by {
+      intro ha hp;
+      have hw : opair_wrap(a1, b, p) := by { apply wr; exact hp };
+      cases hw with s hs;
+      cases hs with t ht;
+      cases ht with hst hpt;
+      cases hst with hsa htb;
+      have hsa2 : wsing(a2, s) := by { intro z; rw [<- ha]; apply sing_iff(z, a1, s); exact hsa };
+      have htb2 : wpair(a2, b, t) := by { intro z; rw [<- ha]; apply pair_iff(z, a1, b, t); exact htb };
+      apply opair_intro(s, t, a2, b, p);
+      { exact hsa2 };
+      { exact htb2 };
+      { exact hpt };
+    };
+
+  -- ---------------------------------------------------------------------------
+  -- 2. Relational Natural Arithmetic (intersection of all closed tables — pure FOL defs!)
+  -- ---------------------------------------------------------------------------
+  def is_add_table (a g: set) {.z .k .k1 .v .v1: set}: wff :=
+    (forall z, is_zero(z) -> maps_to(g, z, a)) /\
+    (forall k k1 v v1, ((maps_to(g, k, v) /\ wsucc(k, k1)) /\ wsucc(v, v1)) -> maps_to(g, k1, v1));
+
+  def is_nat_add (a b r: set) {.g: set}: wff :=
+    ((is_nat(a) /\ is_nat(b)) /\ is_nat(r)) /\ forall g, is_add_table(a, g) -> maps_to(g, b, r);
+
+  def in_all_add_tables (a b r: set) {.g: set}: wff :=
+    forall g, is_add_table(a, g) -> maps_to(g, b, r);
+
+  def is_mul_table (a g: set) {.z .k .k1 .v .v1: set}: wff :=
+    (forall z, is_zero(z) -> maps_to(g, z, z)) /\
+    (forall k k1 v v1, ((maps_to(g, k, v) /\ wsucc(k, k1)) /\ is_nat_add(v, a, v1)) -> maps_to(g, k1, v1));
+
+  def is_nat_mul (a b r: set) {.g: set}: wff :=
+    ((is_nat(a) /\ is_nat(b)) /\ is_nat(r)) /\ forall g, is_mul_table(a, g) -> maps_to(g, b, r);
+
+  def in_all_mul_tables (a b r: set) {.g: set}: wff :=
+    forall g, is_mul_table(a, g) -> maps_to(g, b, r);
+
+  theorem nat_add_closed (a b r: set): is_nat(a) -> is_nat(b) -> is_nat_add(a, b, r) -> is_nat(r) :=
+    by {
+      intro ha hb h;
+      have hu : ((is_nat(a) /\ is_nat(b)) /\ is_nat(r)) /\ in_all_add_tables(a, b, r) := by { exact h };
+      cases hu with h1 h2;
+      cases h1 with h11 hr;
+      exact hr;
+    };
+
+  theorem nat_mul_closed (a b r: set): is_nat(a) -> is_nat(b) -> is_nat_mul(a, b, r) -> is_nat(r) :=
+    by {
+      intro ha hb h;
+      have hu : ((is_nat(a) /\ is_nat(b)) /\ is_nat(r)) /\ in_all_mul_tables(a, b, r) := by { exact h };
+      cases hu with h1 h2;
+      cases h1 with h11 hr;
+      exact hr;
+    };
+
+  theorem opair_eq_m (a b1 b2 p: set): b1 = b2 -> wopair(a, b1, p) -> wopair(a, b2, p) :=
+    fresh s0 t0;
+    let wr : wopair(a, b1, p) -> opair_wrap(a, b1, p) := opair_to_wrap(s0, t0, a, b1, p);
+    by {
+      intro hb hp;
+      have hw : opair_wrap(a, b1, p) := by { apply wr; exact hp };
+      cases hw with s hs;
+      cases hs with t ht;
+      cases ht with hst hpt;
+      cases hst with hsa htb;
+      have htb2 : wpair(a, b2, t) := by { intro z; rw [<- hb]; apply pair_iff(z, a, b1, t); exact htb };
+      apply opair_intro(s, t, a, b2, p);
+      { exact hsa };
+      { exact htb2 };
+      { exact hpt };
+    };
+
+  theorem eq_maps_to (g a1 a2 b1 b2: set): a1 = a2 -> b1 = b2 -> maps_to(g, a1, b1) -> maps_to(g, a2, b2) :=
+    by {
+      intro ha hb hm;
+      cases hm with p hp;
+      cases hp with hpg hop;
+      have h1 : wopair(a2, b1, p) := by { apply opair_eq_l(a1, a2, b1, p); { exact ha }; { exact hop } };
+      have h2 : wopair(a2, b2, p) := by { apply opair_eq_m(a2, b1, b2, p); { exact hb }; { exact h1 } };
+      use p;
+      split;
+      { exact hpg };
+      { exact h2 };
+    };
+
+  def add_tab_base (a g: set) {.z: set}: wff := forall z, is_zero(z) -> maps_to(g, z, a);
+  def add_tab_step (g: set) {.k .k1 .v .v1: set}: wff :=
+    forall k k1 v v1, ((maps_to(g, k, v) /\ wsucc(k, k1)) /\ wsucc(v, v1)) -> maps_to(g, k1, v1);
+
+  theorem add_tab_base_bv {z: set} (a g: set): add_tab_base(a, g) -> is_zero(z) -> maps_to(g, z, a) :=
+    conv(add_tab_base(a, g) -> is_zero(z) -> maps_to(g, z, a), sp(z, is_zero(z) -> maps_to(g, z, a)));
+
+  theorem add_tab_step_bv {k k1 v v1: set} (g: set):
+    add_tab_step(g) -> maps_to(g, k, v) -> wsucc(k, k1) -> wsucc(v, v1) -> maps_to(g, k1, v1) :=
+    by {
+      intro h hm hsk hsv;
+      have h1 : forall k, forall k1, forall v, forall v1, ((maps_to(g, k, v) /\ wsucc(k, k1)) /\ wsucc(v, v1)) -> maps_to(g, k1, v1) := by { exact h };
+      have h2 : forall k1, forall v, forall v1, ((maps_to(g, k, v) /\ wsucc(k, k1)) /\ wsucc(v, v1)) -> maps_to(g, k1, v1) := by { apply sp(k, _); exact h1 };
+      have h3 : forall v, forall v1, ((maps_to(g, k, v) /\ wsucc(k, k1)) /\ wsucc(v, v1)) -> maps_to(g, k1, v1) := by { apply sp(k1, _); exact h2 };
+      have h4 : forall v1, ((maps_to(g, k, v) /\ wsucc(k, k1)) /\ wsucc(v, v1)) -> maps_to(g, k1, v1) := by { apply sp(v, _); exact h3 };
+      have h5 : ((maps_to(g, k, v) /\ wsucc(k, k1)) /\ wsucc(v, v1)) -> maps_to(g, k1, v1) := by { apply sp(v1, _); exact h4 };
+      apply h5;
+      split;
+      { split; { exact hm }; { exact hsk } };
+      { exact hsv };
+    };
+
+  theorem add_tab_base_elim (z a g: set): add_tab_base(a, g) -> is_zero(z) -> maps_to(g, z, a) :=
+    fresh u;
+    let step : (u = z) -> add_tab_base(a, g) -> is_zero(z) -> maps_to(g, z, a) :=
+      by {
+        intro huz hb hz;
+        apply eq_maps_to(g, u, z, a, a);
+        { exact huz };
+        { refl };
+        { apply add_tab_base_bv(u, a, g); { exact hb }; { apply eq_zero_imp(z, u); { apply eqcom(u, z); exact huz }; { exact hz } } };
+      };
+    ax_mp(; ax_6(u, z), ex_elim(u, _, _; step));
+
+  theorem in_all_add_elim_bv {g: set} (a b r: set): in_all_add_tables(a, b, r) -> is_add_table(a, g) -> maps_to(g, b, r) :=
+    conv(in_all_add_tables(a, b, r) -> is_add_table(a, g) -> maps_to(g, b, r), sp(g, is_add_table(a, g) -> maps_to(g, b, r)));
+
+  theorem add_tab_unpack (a g: set): is_add_table(a, g) <-> (add_tab_base(a, g) /\ add_tab_step(g)) :=
+    conv(is_add_table(a, g) <-> (add_tab_base(a, g) /\ add_tab_step(g)), biid(is_add_table(a, g)));
+
+  theorem add_tab_step_elim {k1 r1: set} (k r g: set):
+    add_tab_step(g) -> maps_to(g, k, r) -> wsucc(k, k1) -> wsucc(r, r1) -> maps_to(g, k1, r1) :=
+    fresh uk ur;
+    let s2 : (ur = r) -> (uk = k) -> add_tab_step(g) -> maps_to(g, k, r) -> wsucc(k, k1) -> wsucc(r, r1) -> maps_to(g, k1, r1) :=
+      by {
+        intro hr hk hst hm hsk hsr;
+        apply add_tab_step_bv(uk, k1, ur, r1, g);
+        { exact hst };
+        { apply eq_maps_to(g, k, uk, r, ur); { apply eqcom(uk, k); exact hk }; { apply eqcom(ur, r); exact hr }; { exact hm } };
+        { apply eq_succ_l_imp(k, uk, k1); { apply eqcom(uk, k); exact hk }; { exact hsk } };
+        { apply eq_succ_l_imp(r, ur, r1); { apply eqcom(ur, r); exact hr }; { exact hsr } };
+      };
+    let s1 := ax_mp(; ax_6(ur, r), ex_elim(ur, _, _; s2));
+    ax_mp(; ax_6(uk, k), ex_elim(uk, _, _; s1));
+
+  theorem eq_nat_add (a1 a2 b1 b2 r1 r2: set):
+    a1 = a2 -> b1 = b2 -> r1 = r2 -> is_nat_add(a1, b1, r1) -> is_nat_add(a2, b2, r2) :=
+    by {
+      intro ha hb hr h;
+      have hu : ((is_nat(a1) /\ is_nat(b1)) /\ is_nat(r1)) /\ in_all_add_tables(a1, b1, r1) := by { exact h };
+      cases hu with hnat hall;
+      cases hnat with hab1 hr1;
+      cases hab1 with ha1 hb1;
+      have goal_w : ((is_nat(a2) /\ is_nat(b2)) /\ is_nat(r2)) /\ in_all_add_tables(a2, b2, r2) :=
+        by {
+          split;
+          { split;
+            { split; { apply eq_nat(a1, a2); { exact ha }; { exact ha1 } }; { apply eq_nat(b1, b2); { exact hb }; { exact hb1 } } };
+            { apply eq_nat(r1, r2); { exact hr }; { exact hr1 } };
+          };
+          { intro g hg;
+            have hgu : add_tab_base(a2, g) /\ add_tab_step(g) := by { rw [add_tab_unpack(a2, g)] at hg; exact hg };
+            cases hgu with hgb hgs;
+            have hg1 : is_add_table(a1, g) :=
+              by {
+                rw [add_tab_unpack(a1, g)];
+                split;
+                { intro z hz; apply eq_maps_to(g, z, z, a2, a1); { refl }; { apply eqcom(a1, a2); exact ha }; { apply add_tab_base_bv(z, a2, g); { exact hgb }; { exact hz } } };
+                { exact hgs };
+              };
+            have hm1 : maps_to(g, b1, r1) := by { apply in_all_add_elim_bv(g, a1, b1, r1); { exact hall }; { exact hg1 } };
+            apply eq_maps_to(g, b1, b2, r1, r2);
+            { exact hb };
+            { exact hr };
+            { exact hm1 };
+          };
+        };
+      exact goal_w;
+    };
+
+}
+
+budget [BST] {
+
+  -- Right-identity: `a + 0 = a`
+  theorem nat_add_zero (a z: set): is_nat(a) -> is_zero(z) -> is_nat_add(a, z, a) :=
+    by {
+      intro ha hz;
+      have h : ((is_nat(a) /\ is_nat(z)) /\ is_nat(a)) /\ in_all_add_tables(a, z, a) :=
+        by {
+          split;
+          { split; { split; { exact ha }; { apply nat_zero(z); exact hz } }; { exact ha } };
+          { intro g hg; rw [add_tab_unpack(a, g)] at hg; cases hg with hgb hgs; apply add_tab_base_elim(z, a, g); { exact hgb }; { exact hz } };
+        };
+      exact h;
+    };
+
+  -- Successor step: `a + b = r -> a + s(b) = s(r)`
+  theorem nat_add_succ {b1 r1: set} (a b r: set):
+    is_nat_add(a, b, r) -> wsucc(b, b1) -> wsucc(r, r1) -> is_nat_add(a, b1, r1) :=
+    by {
+      intro h hsb hsr;
+      have hu : ((is_nat(a) /\ is_nat(b)) /\ is_nat(r)) /\ in_all_add_tables(a, b, r) := by { exact h };
+      cases hu with hnat hall;
+      cases hnat with hab hr;
+      cases hab with ha hb;
+      have hg_w : ((is_nat(a) /\ is_nat(b1)) /\ is_nat(r1)) /\ in_all_add_tables(a, b1, r1) :=
+        by {
+          split;
+          { split;
+            { split; { exact ha }; { apply nat_succ(b, b1); { exact hb }; { exact hsb } } };
+            { apply nat_succ(r, r1); { exact hr }; { exact hsr } };
+          };
+          { intro g hg;
+            have hm : maps_to(g, b, r) := by { apply in_all_add_elim_bv(g, a, b, r); { exact hall }; { exact hg } };
+            rw [add_tab_unpack(a, g)] at hg;
+            cases hg with hgb hgs;
+            apply add_tab_step_elim(b1, r1, b, r, g);
+            { exact hgs };
+            { exact hm };
+            { exact hsb };
+            { exact hsr };
+          };
+        };
+      exact hg_w;
+    };
+
+  -- Regular-argument version (allows `b1 = r1`, e.g. `0 + s(k) = s(k)`)
+  theorem nat_add_succ_eq (a b b1 r r1: set):
+    is_nat_add(a, b, r) -> wsucc(b, b1) -> wsucc(r, r1) -> is_nat_add(a, b1, r1) :=
+    fresh ub ur;
+    let s2 : (ur = r1) -> (ub = b1) -> is_nat_add(a, b, r) -> wsucc(b, b1) -> wsucc(r, r1) -> is_nat_add(a, b1, r1) :=
+      by {
+        intro hr hb h hsb hsr;
+        apply eq_nat_add(a, a, ub, b1, ur, r1);
+        { refl };
+        { exact hb };
+        { exact hr };
+        { apply nat_add_succ(ub, ur, a, b, r);
+          { exact h };
+          { apply eq_succ_imp(b, b1, ub); { apply eqcom(ub, b1); exact hb }; { exact hsb } };
+          { apply eq_succ_imp(r, r1, ur); { apply eqcom(ur, r1); exact hr }; { exact hsr } };
+        };
+      };
+    let s1 := ax_mp(; ax_6(ur, r1), ex_elim(ur, _, _; s2));
+    ax_mp(; ax_6(ub, b1), ex_elim(ub, _, _; s1));
+
+}
+
+budget [FOL] {
+
+  -- ---------------------------------------------------------------------------
+  -- 3. Canonical Disjoint-Tagged Tower `ℕ ⊆ ℤ ⊆ ℚ` (conservative FOL defs!)
+  -- ---------------------------------------------------------------------------
+  def is_neg_int_of (k x: set) {.w: set}: wff :=
+    is_nat(k) /\ exists w, is_omega(w) /\ wopair(w, k, x);
+
+  def is_neg_int (x: set) {.k: set}: wff := exists k, is_neg_int_of(k, x);
+
+  -- True set inclusion: `ℕ ⊆ ℤ` (zero coercion!)
+  def is_int (x: set): wff := is_nat(x) \/ is_neg_int(x);
+
+  def is_int_neg (x y: set) {.k: set}: wff :=
+    (is_zero(x) /\ is_zero(y)) \/
+    (exists k, is_nat(k) /\ ((wsucc(k, x) /\ is_neg_int_of(k, y)) \/ (is_neg_int_of(k, x) /\ wsucc(k, y))));
+
+  def is_int_neg_pair (x y: set) {.k: set}: wff :=
+    exists k, is_nat(k) /\ ((wsucc(k, x) /\ is_neg_int_of(k, y)) \/ (is_neg_int_of(k, x) /\ wsucc(k, y)));
+
+  def is_int_abs (p a: set) {.k: set}: wff :=
+    (is_nat(p) /\ a = p) \/ (exists k, is_nat(k) /\ is_neg_int_of(k, p) /\ wsucc(k, a));
+
+  -- Reduced non-integer rational `(P(ω), (p, q))` with `p ∈ ℤ, q ≥ 2, gcd(|p|, q) = 1`
+  def is_ge2_nat (q: set) {.k: set}: wff := is_nat(q) /\ exists k, is_pos_nat(k) /\ wsucc(k, q);
+  def is_nat_div (m n: set) {.c: set}: wff := (is_nat(m) /\ is_nat(n)) /\ exists c, is_nat(c) /\ is_nat_mul(m, c, n);
+  def is_coprime (a b: set) {.m: set}: wff := forall m, (is_nat_div(m, a) /\ is_nat_div(m, b)) -> is_one(m);
+  def is_reduced_pair (p q pair: set) {.pa: set}: wff :=
+    ((is_int(p) /\ is_ge2_nat(q)) /\ wopair(p, q, pair)) /\ exists pa, is_int_abs(p, pa) /\ is_coprime(pa, q);
+  def has_reduced_tag (pw x: set) {.p .q .pair: set}: wff :=
+    exists p q pair, is_reduced_pair(p, q, pair) /\ wopair(pw, pair, x);
+  def has_pw_tag (w x: set) {.pw: set}: wff :=
+    exists pw, wpow_rel(w, pw) /\ has_reduced_tag(pw, x);
+  def is_frac (x: set) {.w: set}: wff := exists w, is_omega(w) /\ has_pw_tag(w, x);
+
+  -- True set inclusion: `ℤ ⊆ ℚ` (zero coercion!)
+  def is_rat (x: set): wff := is_int(x) \/ is_frac(x);
+
+  -- Signed integer addition extending `is_nat_add` identically on `ℕ`!
+  -- Encodes all 4 signed cases cleanly via `is_nat_add`:
+  def is_int_add_neg_neg (x y r: set) {.a .b .s .s1: set}: wff :=
+    exists a b s s1, (is_neg_int_of(a, x) /\ is_neg_int_of(b, y)) /\ (is_nat_add(a, b, s) /\ wsucc(s, s1) /\ is_neg_int_of(s1, r));
+  def is_int_add_pos_neg (x y r: set) {.b .b1 .k .k1: set}: wff :=
+    exists b b1, (is_nat(x) /\ is_neg_int_of(b, y) /\ wsucc(b, b1)) /\
+      ((is_nat(r) /\ is_nat_add(r, b1, x)) \/ (exists k k1, is_neg_int_of(k, r) /\ wsucc(k, k1) /\ is_nat_add(x, k1, b1)));
+  def is_int_add (x y r: set): wff :=
+    ((is_int(x) /\ is_int(y)) /\ is_int(r)) /\
+    ((is_nat_add(x, y, r) \/ is_int_add_neg_neg(x, y, r)) \/
+     (is_int_add_pos_neg(x, y, r) \/ is_int_add_pos_neg(y, x, r)));
+
+  -- Rational negation extending `is_int_neg` identically on `ℤ`
+  def is_frac_neg (x y: set) {.w .pw .p .np .q .pr1 .pr2: set}: wff :=
+    exists w pw p np q pr1 pr2,
+      (is_omega(w) /\ wpow_rel(w, pw)) /\
+      (is_reduced_pair(p, q, pr1) /\ is_reduced_pair(np, q, pr2)) /\
+      (is_int_neg(p, np) /\ wopair(pw, pr1, x) /\ wopair(pw, pr2, y));
+  def is_rat_neg (x y: set): wff := is_int_neg(x, y) \/ is_frac_neg(x, y);
+
+  -- Rational component projection `(num, den)` where integers have `den = 1`
+  def rat_num_den (r num den: set) {.w .pw .pair: set}: wff :=
+    ((is_int(r) /\ num = r) /\ is_one(den)) \/
+    (exists w pw pair, (is_omega(w) /\ wpow_rel(w, pw)) /\ is_reduced_pair(num, den, pair) /\ wopair(pw, pair, r));
+
+  -- Signed integer multiplication (for exact cross-multiplication in `ℚ`)
+  def is_int_mul (x y r: set) {.a .b .p: set}: wff :=
+    ((is_int(x) /\ is_int(y)) /\ is_int(r)) /\
+    (exists a b p, (is_int_abs(x, a) /\ is_int_abs(y, b)) /\ (is_nat_mul(a, b, p) /\ is_int_abs(r, p))) /\
+    (((is_nat(x) /\ is_nat(y)) -> is_nat(r)) /\
+     ((is_neg_int(x) /\ is_neg_int(y)) -> is_nat(r)) /\
+     (((is_nat(x) /\ is_neg_int(y)) \/ (is_neg_int(x) /\ is_nat(y))) -> (is_zero(r) \/ is_neg_int(r))));
+
+  -- Exact cross-multiplied reduced rational addition: `p1/q1 + p2/q2 = p3/q3` in `ℚ`
+  -- (`(p1*q2 + p2*q1) * q3 = p3 * (q1*q2)` with `r` in canonical reduced `rat_num_den` form!)
+  def is_rat_cross_add (x y r: set) {.p1 .q1 .p2 .q2 .p3 .q3 .t1 .t2 .num .den .lhs .rhs: set}: wff :=
+    exists p1 q1 p2 q2 p3 q3 t1 t2 num den lhs rhs,
+      ((rat_num_den(x, p1, q1) /\ rat_num_den(y, p2, q2)) /\ rat_num_den(r, p3, q3)) /\
+      ((is_int_mul(p1, q2, t1) /\ is_int_mul(p2, q1, t2)) /\ is_int_add(t1, t2, num)) /\
+      ((is_nat_mul(q1, q2, den) /\ is_int_mul(num, q3, lhs)) /\ is_int_mul(p3, den, rhs)) /\
+      lhs = rhs;
+
+  -- Rational addition on `ℚ`, agreeing identically with `is_int_add` on `ℤ`
+  def is_rat_add (x y r: set): wff :=
+    ((is_rat(x) /\ is_rat(y)) /\ is_rat(r)) /\
+    (is_int_add(x, y, r) \/ (~(is_int(x) /\ is_int(y)) /\ is_rat_cross_add(x, y, r)));
+
+  -- Literal inclusion proofs (pure FOL!)
+  theorem nat_sub_int (x: set): is_nat(x) -> is_int(x) :=
+    by { intro h; left; exact h };
+
+  theorem int_sub_rat (x: set): is_int(x) -> is_rat(x) :=
+    by { intro h; left; exact h };
+
+  theorem neg_int_sub_int (x: set): is_neg_int(x) -> is_int(x) :=
+    by { intro h; right; exact h };
+
+  theorem int_add_closed (x y r: set): is_int(x) -> is_int(y) -> is_int_add(x, y, r) -> is_int(r) :=
+    by { intro hx hy h; cases h with h1 h2; cases h1 with h11 hr; exact hr };
+
+  theorem int_add_extends_nat (a b r: set): is_nat_add(a, b, r) -> is_int_add(a, b, r) :=
+    by {
+      intro h;
+      have hu : ((is_nat(a) /\ is_nat(b)) /\ is_nat(r)) /\ in_all_add_tables(a, b, r) := by { exact h };
+      cases hu with hn hall;
+      cases hn with hab hr;
+      cases hab with ha hb;
+      split;
+      { split; { split; { left; exact ha }; { left; exact hb } }; { left; exact hr } };
+      { left; left; exact h };
+    };
+
+  theorem rat_add_closed (x y r: set): is_rat(x) -> is_rat(y) -> is_rat_add(x, y, r) -> is_rat(r) :=
+    by { intro hx hy h; cases h with h1 h2; cases h1 with h11 hr; exact hr };
+
+  theorem rat_add_extends_int (x y r: set): is_int_add(x, y, r) -> is_rat_add(x, y, r) :=
+    by {
+      intro h;
+      cases h with h1 h2;
+      cases h1 with hxy hr;
+      cases hxy with hx hy;
+      split;
+      { split; { split; { left; exact hx }; { left; exact hy } }; { left; exact hr } };
+      { left; exact h };
+    };
+
+}
+
+budget [BST] {
+
+  theorem int_neg_closed (x y: set): is_int_neg(x, y) -> is_int(y) :=
+    by {
+      intro h;
+      have hu : (is_zero(x) /\ is_zero(y)) \/ is_int_neg_pair(x, y) := by { exact h };
+      cases hu with hz hp;
+      { cases hz with hzx hzy; left; apply nat_zero(y); exact hzy };
+      { cases hp with k hk;
+        cases hk with hkn hor;
+        cases hor with hpn hnp;
+        { cases hpn with hsx hny; right; use k; exact hny };
+        { cases hnp with hnx hsy; left; apply nat_succ(k, y); { exact hkn }; { exact hsy } };
+      };
+    };
+
+  theorem int_neg_invol (x y: set): is_int_neg(x, y) -> is_int_neg(y, x) :=
+    by {
+      intro h;
+      have hu : (is_zero(x) /\ is_zero(y)) \/ is_int_neg_pair(x, y) := by { exact h };
+      have res : (is_zero(y) /\ is_zero(x)) \/ is_int_neg_pair(y, x) :=
+        by {
+          cases hu with hz hp;
+          { cases hz with hzx hzy; left; split; { exact hzy }; { exact hzx } };
+          { cases hp with k hk;
+            cases hk with hkn hor;
+            right;
+            use k;
+            split;
+            { exact hkn };
+            { cases hor with h1 h2;
+              { right; cases h1 with ha hb; split; { exact hb }; { exact ha } };
+              { left; cases h2 with ha hb; split; { exact hb }; { exact ha } };
+            };
+          };
+        };
+      exact res;
+    };
+
+}
+
+budget [Z] {
+
+  -- ---------------------------------------------------------------------------
+  -- 4. Disjointness of `ℕ`, `ℤ \ ℕ`, and `ℚ \ ℤ` (NO `ax_reg`, NO `ax_rep`, NO `ax_ac`!)
+  -- ---------------------------------------------------------------------------
+  def not_self_mem (n: set): wff := ~(n in n);
+  def is_nsm_sep (u w: set) {.n: set}: wff := forall n, (n in u) <-> ((n in w) /\ not_self_mem(n));
+  def ex_nsm_sep (w: set) {.u: set}: wff := exists u, is_nsm_sep(u, w);
+
+  theorem nsm_sep_mk (w: set): ex_nsm_sep(w) :=
+    fresh u n;
+    conv(ex_nsm_sep(w), ax_sep(u, n, w, not_self_mem(n)));
+
+  theorem nsm_sep_bv {n: set} (u w: set): is_nsm_sep(u, w) -> ((n in u) <-> ((n in w) /\ not_self_mem(n))) :=
+    conv(is_nsm_sep(u, w) -> ((n in u) <-> ((n in w) /\ not_self_mem(n))), sp(n, (n in u) <-> ((n in w) /\ not_self_mem(n))));
+
+  theorem nsm_sep_iff (x u w: set): is_nsm_sep(u, w) -> ((x in u) <-> ((x in w) /\ ~(x in x))) :=
+    fresh n;
+    let step : (n = x) -> is_nsm_sep(u, w) -> ((x in u) <-> ((x in w) /\ ~(x in x))) :=
+      by {
+        intro hnx hu;
+        have hb0 : (n in u) <-> ((n in w) /\ not_self_mem(n)) := by { apply nsm_sep_bv(n, u, w); exact hu };
+        have hb : (n in u) <-> ((n in w) /\ ~(n in n)) := by { exact hb0 };
+        rw [<- hnx];
+        exact hb;
+      };
+    ax_mp(; ax_6(n, x), ex_elim(n, _, _; step));
+
+  theorem nat_irrefl (n: set): is_nat(n) -> ~(n in n) :=
+    by {
+      intro _st_n;
+      have hw : ex_omega := omega_mk;
+      cases hw with w hwk;
+      have hu : ex_nsm_sep(w) := nsm_sep_mk(w);
+      cases hu with u huk;
+      have hnu : n in u := by {
+        induction _st_n;
+        { have he : ex_empty := empty_exists;
+          cases he with z hz;
+          use z;
+          split;
+          { have hb : (z in u) <-> ((z in w) /\ ~(z in z)) := by { apply nsm_sep_iff(z, u, w); exact huk };
+            rw [hb];
+            split;
+            { have hwb : (z in w) <-> is_nat(z) := by { apply omega_iff(z, w); exact hwk }; rw [hwb]; soft_type };
+            { apply zero_elim(z, z); exact hz };
+          };
+          { exact hz };
+        };
+        { intro k hku;
+          have hkb : (k in u) <-> ((k in w) /\ ~(k in k)) := by { apply nsm_sep_iff(k, u, w); exact huk };
+          rw [hkb] at hku;
+          cases hku with hkw hnk;
+          have hkn : is_nat(k) := by { have hwb : (k in w) <-> is_nat(k) := by { apply omega_iff(k, w); exact hwk }; rw [hwb] at hkw; exact hkw };
+          have hs : ex_succ(k) := succ_mk(k);
+          cases hs with s hks;
+          use s;
+          split;
+          { have hsb : (s in u) <-> ((s in w) /\ ~(s in s)) := by { apply nsm_sep_iff(s, u, w); exact huk };
+            rw [hsb];
+            split;
+            { have hwb : (s in w) <-> is_nat(s) := by { apply omega_iff(s, w); exact hwk }; rw [hwb]; soft_type };
+            { intro hss;
+              have hkin : k in s := by { have hb : (k in s) <-> (k in k \/ k = k) := by { apply succ_iff(k, k, s); exact hks }; rw [hb]; right; refl };
+              have hsc : (s in s) <-> (s in k \/ s = k) := by { apply succ_iff(s, k, s); exact hks };
+              rw [hsc] at hss;
+              cases hss with hsk hsek;
+              { have htr : is_trans_set(k) := by { apply nat_transitive(k); exact hkn };
+                have hsub : wsub(s, k) := by { apply trans_elim_bv(s, k); { exact htr }; { exact hsk } };
+                have hkk : k in k := by { apply wsub_elim(k, s, k); { exact hsub }; { exact hkin } };
+                contradiction;
+              };
+              { rw [hsek] at hkin; contradiction };
+            };
+          };
+          { exact hks };
+        };
+      };
+      have hnb : (n in u) <-> ((n in w) /\ ~(n in n)) := by { apply nsm_sep_iff(n, u, w); exact huk };
+      rw [hnb] at hnu;
+      cases hnu with hun hres;
+      exact hres;
+    };
+
+  theorem omega_not_nat (w: set): is_omega(w) -> ~is_nat(w) :=
+    by {
+      intro hw hwn;
+      have hb : (w in w) <-> is_nat(w) := by { apply omega_iff(w, w); exact hw };
+      have hww : w in w := by { rw [hb]; exact hwn };
+      have hnw : ~(w in w) := by { apply nat_irrefl(w); exact hwn };
+      contradiction;
+    };
+
+  theorem aen_elim (x n: set): all_elems_nat(n) -> (x in n) -> is_nat(x) :=
+    fresh y;
+    let step : (y = x) -> all_elems_nat(n) -> (x in n) -> is_nat(x) :=
+      by {
+        intro hyx ha hxn;
+        rw [<- hyx] at hxn;
+        apply eq_nat(y, x);
+        { exact hyx };
+        { apply aen_elim_bv(y, n); { exact ha }; { exact hxn } };
+      };
+    ax_mp(; ax_6(y, x), ex_elim(y, _, _; step));
+
+  theorem pow_omega_not_nat (w pw: set): is_omega(w) -> wpow_rel(w, pw) -> ~is_nat(pw) :=
+    by {
+      intro hw hpw hpwn;
+      have hwp : w in pw := by { apply pow_mem_self(w, pw); exact hpw };
+      have haen : all_elems_nat(pw) := by { apply nat_elem_is_nat(pw); exact hpwn };
+      have hwn : is_nat(w) := by { apply aen_elim(w, pw); { exact haen }; { exact hwp } };
+      have hnw : ~is_nat(w) := by { apply omega_not_nat(w); exact hw };
+      contradiction;
+    };
+
+  theorem pow_omega_ne_omega (w pw: set): is_omega(w) -> wpow_rel(w, pw) -> ~(pw = w) :=
+    by {
+      intro hw hpw heq;
+      have hwp : w in pw := by { apply pow_mem_self(w, pw); exact hpw };
+      rw [heq] at hwp;
+      have hb : (w in w) <-> is_nat(w) := by { apply omega_iff(w, w); exact hw };
+      rw [hb] at hwp;
+      have hnw : ~is_nat(w) := by { apply omega_not_nat(w); exact hw };
+      contradiction;
+    };
+
+  theorem opair_fst_nat (a b p: set): wopair(a, b, p) -> is_nat(p) -> is_nat(a) :=
+    by {
+      intro hop hpn;
+      have hsm : has_sing_mem(a, p) := by { apply opair_sing_mem(a, b, p); exact hop };
+      cases hsm with s hs;
+      cases hs with hsa hsp;
+      have haen_p : all_elems_nat(p) := by { apply nat_elem_is_nat(p); exact hpn };
+      have hsn : is_nat(s) := by { apply aen_elim(s, p); { exact haen_p }; { exact hsp } };
+      have has : a in s := by { have hb : (a in s) <-> a = a := by { apply sing_iff(a, a, s); exact hsa }; rw [hb]; refl };
+      have haen_s : all_elems_nat(s) := by { apply nat_elem_is_nat(s); exact hsn };
+      apply aen_elim(a, s);
+      { exact haen_s };
+      { exact has };
+    };
+
+  def has_omega_opair (k x: set) {.w: set}: wff := exists w, is_omega(w) /\ wopair(w, k, x);
+
+  -- Disjointness 1: `ℕ ∩ (ℤ \ ℕ) = ∅` (NO `ax_reg`!)
+  theorem nat_int_disjoint (x: set): is_nat(x) -> ~is_neg_int(x) :=
+    by {
+      intro hxn hneg;
+      cases hneg with k hk;
+      have hu : is_nat(k) /\ has_omega_opair(k, x) := by { exact hk };
+      cases hu with hkn hwo;
+      cases hwo with w hw;
+      cases hw with hwk hop;
+      have hwn : is_nat(w) := by { apply opair_fst_nat(w, k, x); { exact hop }; { exact hxn } };
+      have hnw : ~is_nat(w) := by { apply omega_not_nat(w); exact hwk };
+      contradiction;
+    };
+
+  def has_rt_q (pw x p: set) {.q .pair: set}: wff := exists q pair, is_reduced_pair(p, q, pair) /\ wopair(pw, pair, x);
+  def has_rt_p (pw x p q: set) {.pair: set}: wff := exists pair, is_reduced_pair(p, q, pair) /\ wopair(pw, pair, x);
+  def has_rt_wrap (pw x: set) {.p: set}: wff := exists p, has_rt_q(pw, x, p);
+
+  theorem rt_to_wrap {p q pair: set} (pw x: set): has_reduced_tag(pw, x) -> has_rt_wrap(pw, x) :=
+    by {
+      intro h;
+      have h1 : exists p, exists q, exists pair, is_reduced_pair(p, q, pair) /\ wopair(pw, pair, x) := by { exact h };
+      have h2 : exists p, has_rt_q(pw, x, p) := by { exact h1 };
+      exact h2;
+    };
+
+  theorem rt_fst_eq (pw x a b: set): has_reduced_tag(pw, x) -> wopair(a, b, x) -> pw = a :=
+    fresh p0 q0 pr0;
+    let wr : has_reduced_tag(pw, x) -> has_rt_wrap(pw, x) := rt_to_wrap(p0, q0, pr0, pw, x);
+    by {
+      intro hrt hop2;
+      have hw : has_rt_wrap(pw, x) := by { apply wr; exact hrt };
+      cases hw with p hp;
+      cases hp with q hq;
+      cases hq with pr hpr;
+      cases hpr with hrp hop1;
+      apply opair_fst_eq(pw, pr, a, b, x);
+      { exact hop1 };
+      { exact hop2 };
+    };
+
+  theorem rt_not_nat (w pw x: set): is_omega(w) -> wpow_rel(w, pw) -> has_reduced_tag(pw, x) -> ~is_nat(x) :=
+    fresh p0 q0 pr0;
+    let wr : has_reduced_tag(pw, x) -> has_rt_wrap(pw, x) := rt_to_wrap(p0, q0, pr0, pw, x);
+    by {
+      intro hwk hpw hrt hxn;
+      have hw : has_rt_wrap(pw, x) := by { apply wr; exact hrt };
+      cases hw with p hp;
+      cases hp with q hq;
+      cases hq with pr hpr;
+      cases hpr with hrp hop;
+      have hpwn : is_nat(pw) := by { apply opair_fst_nat(pw, pr, x); { exact hop }; { exact hxn } };
+      have hnpw : ~is_nat(pw) := by { apply pow_omega_not_nat(w, pw); { exact hwk }; { exact hpw } };
+      contradiction;
+    };
+
+  -- Disjointness 2: `ℤ ∩ (ℚ \ ℤ) = ∅` (NO `ax_reg`!)
+  theorem int_frac_disjoint (x: set): is_int(x) -> ~is_frac(x) :=
+    by {
+      intro hxi hfr;
+      cases hfr with w hw;
+      cases hw with hwk hpt;
+      cases hpt with pw hpw0;
+      cases hpw0 with hpw hrt;
+      cases hxi with hxn hneg;
+      { have hnx : ~is_nat(x) := by { apply rt_not_nat(w, pw, x); { exact hwk }; { exact hpw }; { exact hrt } }; contradiction };
+      { cases hneg with k hk;
+        have hu : is_nat(k) /\ has_omega_opair(k, x) := by { exact hk };
+        cases hu with hkn hwo;
+        cases hwo with w2 hw2;
+        cases hw2 with hw2k hop;
+        have hweq : w2 = w := by { apply omega_unique(w2, w); { exact hw2k }; { exact hwk } };
+        have hpweq : pw = w2 := by { apply rt_fst_eq(pw, x, w2, k); { exact hrt }; { exact hop } };
+        have hpw_w : pw = w := by { calc { pw = w2 := hpweq; _ = w := hweq } };
+        have hne : ~(pw = w) := by { apply pow_omega_ne_omega(w, pw); { exact hwk }; { exact hpw } };
+        contradiction;
+      };
+    };
+
+  -- ---------------------------------------------------------------------------
+  -- 5. Left-Identity `0 + b = b` & Totality `∀a, b ∈ ℕ. ∃r. a + b = r` (by `induction`!)
+  -- ---------------------------------------------------------------------------
+  def is_za_sep (u w z: set) {.b: set}: wff := forall b, (b in u) <-> ((b in w) /\ is_nat_add(z, b, b));
+  def ex_za_sep (w z: set) {.u: set}: wff := exists u, is_za_sep(u, w, z);
+
+  theorem za_sep_mk (w z: set): ex_za_sep(w, z) :=
+    fresh u b;
+    conv(ex_za_sep(w, z), ax_sep(u, b, w, is_nat_add(z, b, b)));
+
+  theorem za_sep_bv {b: set} (u w z: set): is_za_sep(u, w, z) -> ((b in u) <-> ((b in w) /\ is_nat_add(z, b, b))) :=
+    conv(is_za_sep(u, w, z) -> ((b in u) <-> ((b in w) /\ is_nat_add(z, b, b))), sp(b, (b in u) <-> ((b in w) /\ is_nat_add(z, b, b))));
+
+  theorem za_sep_iff (x u w z: set): is_za_sep(u, w, z) -> ((x in u) <-> ((x in w) /\ is_nat_add(z, x, x))) :=
+    fresh b;
+    let step : (b = x) -> is_za_sep(u, w, z) -> ((x in u) <-> ((x in w) /\ is_nat_add(z, x, x))) :=
+      by {
+        intro hbx hu;
+        have hb : (b in u) <-> ((b in w) /\ is_nat_add(z, b, b)) := by { apply za_sep_bv(b, u, w, z); exact hu };
+        cases hb with f bk;
+        split;
+        { intro hxu; rw [<- hbx] at hxu; have ha : (b in w) /\ is_nat_add(z, b, b) := by { apply f; exact hxu }; cases ha with hbw hba; split; { rw [<- hbx]; exact hbw }; { apply eq_nat_add(z, z, b, x, b, x); { refl }; { exact hbx }; { exact hbx }; { exact hba } } };
+        { intro ha; cases ha with hxw hxa; rw [<- hbx]; apply bk; split; { rw [hbx]; exact hxw }; { apply eq_nat_add(z, z, x, b, x, b); { refl }; { apply eqcom(b, x); exact hbx }; { apply eqcom(b, x); exact hbx }; { exact hxa } } };
+      };
+    ax_mp(; ax_6(b, x), ex_elim(b, _, _; step));
+
+  theorem nat_zero_add (z: Zero) (b: Nat): is_nat_add(z, b, b) :=
+    by {
+      have hw : ex_omega := omega_mk;
+      cases hw with w hwk;
+      have hu : ex_za_sep(w, z) := za_sep_mk(w, z);
+      cases hu with u huk;
+      have hzn : is_nat(z) := by { soft_type };
+      have hbu : b in u := by {
+        induction _st_b;
+        { have he : ex_empty := empty_exists;
+          cases he with z0 hz0;
+          have heq : z = z0 := by { apply zero_unique(z, z0); { exact _st_z }; { exact hz0 } };
+          use z0;
+          split;
+          { have hb : (z0 in u) <-> ((z0 in w) /\ is_nat_add(z, z0, z0)) := by { apply za_sep_iff(z0, u, w, z); exact huk };
+            rw [hb];
+            split;
+            { have hwb : (z0 in w) <-> is_nat(z0) := by { apply omega_iff(z0, w); exact hwk }; rw [hwb]; soft_type };
+            { apply eq_nat_add(z, z, z0, z0, z, z0); { refl }; { refl }; { exact heq }; { apply nat_add_zero(z, z0); { exact hzn }; { exact hz0 } } };
+          };
+          { exact hz0 };
+        };
+        { intro k hku;
+          have hkb : (k in u) <-> ((k in w) /\ is_nat_add(z, k, k)) := by { apply za_sep_iff(k, u, w, z); exact huk };
+          rw [hkb] at hku;
+          cases hku with hkw hka;
+          have hkn : is_nat(k) := by { have hwb : (k in w) <-> is_nat(k) := by { apply omega_iff(k, w); exact hwk }; rw [hwb] at hkw; exact hkw };
+          have hs : ex_succ(k) := succ_mk(k);
+          cases hs with s hks;
+          use s;
+          split;
+          { have hsb : (s in u) <-> ((s in w) /\ is_nat_add(z, s, s)) := by { apply za_sep_iff(s, u, w, z); exact huk };
+            rw [hsb];
+            split;
+            { have hwb : (s in w) <-> is_nat(s) := by { apply omega_iff(s, w); exact hwk }; rw [hwb]; soft_type };
+            { apply nat_add_succ_eq(z, k, s, k, s); { exact hka }; { exact hks }; { exact hks } };
+          };
+          { exact hks };
+        };
+      };
+      have hbb : (b in u) <-> ((b in w) /\ is_nat_add(z, b, b)) := by { apply za_sep_iff(b, u, w, z); exact huk };
+      rw [hbb] at hbu;
+      cases hbu with hun hres;
+      exact hres;
+    };
+
+  -- Non-vacuity witness: `ℤ \ ℕ` is inhabited (`-1 = (ω, 0)` exists in `Z`!)
+  def ex_neg_int {.x: set}: wff := exists x, is_neg_int(x);
+
+  theorem neg_one_exists: ex_neg_int :=
+    by {
+      have hw : ex_omega := omega_mk;
+      cases hw with w hwk;
+      have hz : ex_empty := empty_exists;
+      cases hz with z hzk;
+      have hp : ex_opair(w, z) := opair_mk(w, z);
+      cases hp with x hxk;
+      use x;
+      use z;
+      have res : is_nat(z) /\ has_omega_opair(z, x) :=
+        by {
+          split;
+          { soft_type };
+          { use w; split; { exact hwk }; { exact hxk } };
+        };
+      exact res;
+    };
+
+  -- Non-vacuity witness: `int_neg` is total on `ℤ`
+  def ex_int_neg (x: set) {.y: set}: wff := exists y, is_int_neg(x, y);
+
+  theorem int_neg_total (x: set): is_int(x) -> ex_int_neg(x) :=
+    by {
+      intro hx;
+      cases hx with hxn hneg;
+      { have hzos : is_zero_or_succ(x) := by { apply nat_zero_or_succ(x); exact hxn };
+        cases hzos with hxz hxp;
+        { have he : ex_empty := empty_exists; cases he with z0 hz0; use z0; have r : (is_zero(x) /\ is_zero(z0)) \/ is_int_neg_pair(x, z0) := by { left; split; { exact hxz }; { exact hz0 } }; exact r };
+        { cases hxp with hxn2 hpr;
+          cases hpr with k hk;
+          cases hk with hkn hks;
+          have hw : ex_omega := omega_mk;
+          cases hw with w hwk;
+          have hp : ex_opair(w, k) := opair_mk(w, k);
+          cases hp with y hyk;
+          use y;
+          have hno : is_neg_int_of(k, y) := by { have t : is_nat(k) /\ has_omega_opair(k, y) := by { split; { exact hkn }; { use w; split; { exact hwk }; { exact hyk } } }; exact t };
+          have r : (is_zero(x) /\ is_zero(y)) \/ is_int_neg_pair(x, y) := by { right; use k; split; { exact hkn }; { left; split; { exact hks }; { exact hno } } };
+          exact r;
+        };
+      };
+      { cases hneg with k hk;
+        have hu : is_nat(k) /\ has_omega_opair(k, x) := by { exact hk };
+        cases hu with hkn hwo;
+        have hs : ex_succ(k) := succ_mk(k);
+        cases hs with y hky;
+        use y;
+        have r : (is_zero(x) /\ is_zero(y)) \/ is_int_neg_pair(x, y) := by { right; use k; split; { exact hkn }; { right; split; { exact hk }; { exact hky } } };
+        exact r;
+      };
+    };
+
+  -- ---------------------------------------------------------------------------
+  -- 6. SB-STC Soft-Type Hierarchy Registration & Zero-Coercion Showcase!
+  -- ---------------------------------------------------------------------------
+  soft_type Int := is_int;
+  soft_type Rat := is_rat;
+  soft_type NegInt := is_neg_int;
+
+  cluster sub Nat <: Int by nat_sub_int;
+  cluster sub Int <: Rat by int_sub_rat;
+  cluster sub NegInt <: Int by neg_int_sub_int;
+  cluster term by nat_add_closed;
+  cluster term by nat_mul_closed;
+  cluster term by int_neg_closed;
+  cluster term by int_add_closed;
+  cluster term by rat_add_closed;
+  cluster term by int_add_extends_nat;
+  cluster term by rat_add_extends_int;
+
+  -- Zero-coercion: every `n : Nat` is literally `is_rat(n)` (no cast function!)
+  theorem nat_is_rat_zero_coercion (n: Nat): is_rat(n) :=
+    by { soft_type };
+
+  -- Zero-coercion: `0 : Zero` is literally `is_rat(0)` (3-hop chain Zero <: Nat <: Int <: Rat!)
+  theorem zero_is_rat_zero_coercion (z: Zero): is_rat(z) :=
+    by { soft_type };
+
+  -- Zero-coercion: sum of two naturals is automatically inferred as `Rat`!
+  theorem nat_add_is_rat_zero_coercion (n m: Nat) (r: set) (h: is_nat_add(n, m, r)): is_rat(r) :=
+    by { soft_type };
+
+  -- Zero-coercion: `-(n * m)` is automatically inferred as `Rat` via `nat_mul_closed -> int_neg_closed -> int_sub_rat`!
+  theorem nat_mul_neg_is_rat (n m: Nat) (p y: set) (hp: is_nat_mul(n, m, p)) (hy: is_int_neg(p, y)): is_rat(y) :=
+    by { soft_type };
+
+  -- Zero-coercion inline `by_cluster` expression
+  theorem nat_add_is_rat_add (n m: Nat) (r: set) (h: is_nat_add(n, m, r)): is_rat_add(n, m, r) :=
+    by_cluster;
+
+  -- Zero-coercion `0 + n = n` directly in `ℚ`!
+  theorem zero_add_nat_in_rat (z: Zero) (n: Nat): is_rat_add(z, n, n) :=
+    by {
+      have h : is_nat_add(z, n, n) := nat_zero_add(z, n; _st_z, _st_n);
+      soft_type;
+    };
+
+}
+
+-- Independent machine-enforced strength budgets (0 Reg, 0 Rep, 0 AC!)
+assert_budget opair_fst_eq                 <= [FOL];
+assert_budget nat_sub_int                  <= [FOL];
+assert_budget int_sub_rat                  <= [FOL];
+assert_budget int_add_extends_nat          <= [FOL];
+assert_budget rat_add_extends_int          <= [FOL];
+assert_budget int_neg_invol                <= [FOL];
+assert_budget int_neg_closed               <= [ax_ext];
+assert_budget nat_add_zero                 <= [ax_ext];
+assert_budget nat_irrefl                   <= [Z];
+assert_budget nat_int_disjoint             <= [Z];
+assert_budget int_frac_disjoint            <= [Z];
+assert_budget nat_zero_add                 <= [Z];
+assert_budget neg_one_exists               <= [Z];
+assert_budget int_neg_total                <= [Z];
+assert_budget nat_is_rat_zero_coercion     <= [FOL];
+assert_budget nat_add_is_rat_zero_coercion <= [FOL];
+assert_budget nat_mul_neg_is_rat           <= [ax_ext];
+assert_budget nat_add_is_rat_add           <= [FOL];
+assert_budget zero_add_nat_in_rat          <= [Z];
+

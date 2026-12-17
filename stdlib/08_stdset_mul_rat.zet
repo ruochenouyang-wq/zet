@@ -1,0 +1,569 @@
+-- =============================================================================
+-- Zet StdSet 08: Addition Uniqueness/Associativity, Multiplication Commutativity,
+--                and Full Cross-Multiplied Rational Addition Commutativity (`Z`)
+-- =============================================================================
+-- All theorems strictly inside Zermelo set theory `Z` (0 Reg, 0 Rep, 0 AC).
+-- =============================================================================
+
+import "07_stdset_algebra.zet";
+
+budget [Z] {
+
+  -- 1. Successor inversion for `is_nat_add`
+  def ex_add_pred (a k r1: set) {.r: set}: wff := exists r, is_nat_add(a, k, r) /\ wsucc(r, r1);
+  def add_sinv_prop (a b r1: set) {.k: set}: wff :=
+    is_nat_add(a, b, r1) /\ forall k, wsucc(k, b) -> ex_add_pred(a, k, r1);
+  def is_si_pair (a p: set) {.b .v: set}: wff := exists b, exists v, wopair(b, v, p) /\ add_sinv_prop(a, b, v);
+  def is_si_pair_v (a b p: set) {.v: set}: wff := exists v, wopair(b, v, p) /\ add_sinv_prop(a, b, v);
+  def is_si_tab (g ppw a: set) {.p: set}: wff := forall p, (p in g) <-> ((p in ppw) /\ is_si_pair(a, p));
+  def ex_si_tab (ppw a: set) {.g: set}: wff := exists g, is_si_tab(g, ppw, a);
+  theorem si_tab_mk (ppw a: set): ex_si_tab(ppw, a) := fresh g p; conv(ex_si_tab(ppw, a), ax_sep(g, p, ppw, is_si_pair(a, p)));
+  theorem si_tab_bv {p: set} (g ppw a: set): is_si_tab(g, ppw, a) -> ((p in g) <-> ((p in ppw) /\ is_si_pair(a, p))) :=
+    conv(is_si_tab(g, ppw, a) -> ((p in g) <-> ((p in ppw) /\ is_si_pair(a, p))), sp(p, (p in g) <-> ((p in ppw) /\ is_si_pair(a, p))));
+
+  def all_add_sinv (a b r1: set) {.k: set}: wff := forall k, wsucc(k, b) -> ex_add_pred(a, k, r1);
+  theorem all_add_sinv_bv {k: set} (a b r1: set): all_add_sinv(a, b, r1) -> wsucc(k, b) -> ex_add_pred(a, k, r1) :=
+    conv(all_add_sinv(a, b, r1) -> wsucc(k, b) -> ex_add_pred(a, k, r1), sp(k, wsucc(k, b) -> ex_add_pred(a, k, r1)));
+
+  theorem nat_add_succ_inv (a b b1 r1: set):
+    is_nat_add(a, b1, r1) -> wsucc(b, b1) -> ex_add_pred(a, b, r1) :=
+    fresh uk;
+    let main : (uk = b) -> is_nat_add(a, b1, r1) -> wsucc(b, b1) -> ex_add_pred(a, b, r1) :=
+      by {
+        intro huk hadd hsb;
+        have hu : ((is_nat(a) /\ is_nat(b1)) /\ is_nat(r1)) /\ in_all_add_tables(a, b1, r1) := by { exact hadd };
+        cases hu with hnat hall; cases hnat with hab _r; cases hab with ha _b;
+        have hw : ex_omega := omega_mk; cases hw with w hwk;
+        have hpw : ex_powerset(w) := powerset_mk(w); cases hpw with pw hpwk;
+        have hppw : ex_powerset(pw) := powerset_mk(pw); cases hppw with ppw hppwk;
+        have hg_ex : ex_si_tab(ppw, a) := si_tab_mk(ppw, a); cases hg_ex with g hg;
+        have hgt : is_add_table(a, g) := by {
+          split;
+          { intro z0 hz0;
+            have hp_ex : ex_opair(z0, a) := opair_mk(z0, a); cases hp_ex with pr hpr;
+            have hzw : z0 in w := by { have hwb : (z0 in w) <-> is_nat(z0) := by { apply omega_iff(z0, w); exact hwk }; rw [hwb]; soft_type };
+            have haw : a in w := by { have hwb : (a in w) <-> is_nat(a) := by { apply omega_iff(a, w); exact hwk }; rw [hwb]; exact ha };
+            have hpp : pr in ppw := by { apply opair_in_ppw(w, pw, ppw, z0, a, pr); { exact hpwk }; { exact hppwk }; { exact hzw }; { exact haw }; { exact hpr } };
+            use pr; split;
+            { have hbi : (pr in g) <-> ((pr in ppw) /\ is_si_pair(a, pr)) := by { apply si_tab_bv(pr, g, ppw, a); exact hg };
+              rw [hbi]; split; { exact hpp };
+              { use z0; have hv : is_si_pair_v(a, z0, pr) := by {
+                  use a; split; { exact hpr };
+                  { split; { arith }; { intro k hk; have hbad : ~wsucc(k, z0) := by { apply peano_zero_not_succ(k, z0); exact hz0 }; contradiction } };
+                }; exact hv };
+            };
+            { exact hpr };
+          };
+          { intro k kk v vv hst;
+            cases hst with hmk hvv; cases hmk with hm hkk;
+            cases hm with pr0 hpr0; cases hpr0 with hp0g hp0op;
+            have hbi0 : (pr0 in g) <-> ((pr0 in ppw) /\ is_si_pair(a, pr0)) := by { apply si_tab_bv(pr0, g, ppw, a); exact hg };
+            rw [hbi0] at hp0g; cases hp0g with _p hex0;
+            cases hex0 with k0 hk0; cases hk0 with v0 hv0; cases hv0 with hop0 hprop0;
+            cases hprop0 with hih0 _all;
+            have heqk : k0 = k := by { apply opair_fst_eq(k0, v0, k, v, pr0); { exact hop0 }; { exact hp0op } };
+            have heqv : v0 = v := by { apply opair_snd_eq(k0, v0, k, v, pr0); { exact hop0 }; { exact hp0op } };
+            have hih : is_nat_add(a, k, v) := by { arith };
+            have hnext : is_nat_add(a, kk, vv) := by { apply nat_add_succ_eq(a, k, kk, v, vv); { exact hih }; { exact hkk }; { exact hvv } };
+            have hkn : is_nat(k) := by { cases hih with hn _x; cases hn with _y _z; cases _y with _w h1; exact h1 };
+            have hkkn : is_nat(kk) := by { apply nat_succ(k, kk); { exact hkn }; { exact hkk } };
+            have hvvn : is_nat(vv) := by { cases hnext with hn _x; cases hn with _y h1; exact h1 };
+            have hkkw : kk in w := by { have hwb : (kk in w) <-> is_nat(kk) := by { apply omega_iff(kk, w); exact hwk }; rw [hwb]; exact hkkn };
+            have hvvw : vv in w := by { have hwb : (vv in w) <-> is_nat(vv) := by { apply omega_iff(vv, w); exact hwk }; rw [hwb]; exact hvvn };
+            have hp_ex : ex_opair(kk, vv) := opair_mk(kk, vv); cases hp_ex with pr1 hpr1;
+            have hpp1 : pr1 in ppw := by { apply opair_in_ppw(w, pw, ppw, kk, vv, pr1); { exact hpwk }; { exact hppwk }; { exact hkkw }; { exact hvvw }; { exact hpr1 } };
+            use pr1; split;
+            { have hbi1 : (pr1 in g) <-> ((pr1 in ppw) /\ is_si_pair(a, pr1)) := by { apply si_tab_bv(pr1, g, ppw, a); exact hg };
+              rw [hbi1]; split; { exact hpp1 };
+              { use kk; have hv : is_si_pair_v(a, kk, pr1) := by {
+                  use vv; split; { exact hpr1 };
+                  { split; { exact hnext };
+                    { intro j hj;
+                      have hj_in : j in kk := by { have hb : (j in kk) <-> (j in j \/ j = j) := by { apply succ_iff(j, j, kk); exact hj }; rw [hb]; right; refl };
+                      have hjn : is_nat(j) := by { have haen : all_elems_nat(kk) := by { apply nat_elem_is_nat(kk); exact hkkn }; apply aen_elim_bv(j, kk); { exact haen }; { exact hj_in } };
+                      have hjk : j = k := by { apply peano_succ_inj(j, k, kk); { exact hjn }; { exact hkn }; { exact hj }; { exact hkk } };
+                      use v; split; { arith }; { exact hvv };
+                    };
+                  };
+                }; exact hv };
+            };
+            { exact hpr1 };
+          };
+        };
+        have hmb : maps_to(g, b1, r1) := by { apply in_all_add_elim_bv(g, a, b1, r1); { exact hall }; { exact hgt } };
+        cases hmb with pr hpr; cases hpr with hpg hpop;
+        have hbi : (pr in g) <-> ((pr in ppw) /\ is_si_pair(a, pr)) := by { apply si_tab_bv(pr, g, ppw, a); exact hg };
+        rw [hbi] at hpg; cases hpg with _p hex;
+        cases hex with xb hxb; cases hxb with yr hyr; cases hyr with hop hprop;
+        have hpu : is_nat_add(a, xb, yr) /\ all_add_sinv(a, xb, yr) := by { exact hprop };
+        cases hpu with _h hall_s;
+        have heqb : xb = b1 := by { apply opair_fst_eq(xb, yr, b1, r1, pr); { exact hop }; { exact hpop } };
+        have heqr : yr = r1 := by { apply opair_snd_eq(xb, yr, b1, r1, pr); { exact hop }; { exact hpop } };
+        have hs_uk : wsucc(uk, xb) := by { arith };
+        have hpred : ex_add_pred(a, uk, yr) := by { apply all_add_sinv_bv(uk, a, xb, yr); { exact hall_s }; { exact hs_uk } };
+        cases hpred with r hr; cases hr with h1 h2;
+        use r; split; { arith }; { arith };
+      };
+    ax_mp(; ax_6(uk, b), ex_elim(uk, _, _; main));
+
+  -- 2. Functional uniqueness & full associativity of `is_nat_add` (`Z` only!)
+  def add_uniq_prop (a b r1: set) {.r2: set}: wff :=
+    (is_nat(b) /\ is_nat(r1)) /\ forall r2, is_nat_add(a, b, r2) -> r1 = r2;
+  def all_add_uniq (a b r1: set) {.r2: set}: wff := forall r2, is_nat_add(a, b, r2) -> r1 = r2;
+  theorem all_add_uniq_bv {r2: set} (a b r1: set): all_add_uniq(a, b, r1) -> is_nat_add(a, b, r2) -> r1 = r2 :=
+    conv(all_add_uniq(a, b, r1) -> is_nat_add(a, b, r2) -> r1 = r2, sp(r2, is_nat_add(a, b, r2) -> r1 = r2));
+  def is_au_pair (a p: set) {.b .v: set}: wff := exists b, exists v, wopair(b, v, p) /\ add_uniq_prop(a, b, v);
+  def is_au_pair_v (a b p: set) {.v: set}: wff := exists v, wopair(b, v, p) /\ add_uniq_prop(a, b, v);
+  def is_au_tab (g ppw a: set) {.p: set}: wff := forall p, (p in g) <-> ((p in ppw) /\ is_au_pair(a, p));
+  def ex_au_tab (ppw a: set) {.g: set}: wff := exists g, is_au_tab(g, ppw, a);
+  theorem au_tab_mk (ppw a: set): ex_au_tab(ppw, a) := fresh g p; conv(ex_au_tab(ppw, a), ax_sep(g, p, ppw, is_au_pair(a, p)));
+  theorem au_tab_bv {p: set} (g ppw a: set): is_au_tab(g, ppw, a) -> ((p in g) <-> ((p in ppw) /\ is_au_pair(a, p))) :=
+    conv(is_au_tab(g, ppw, a) -> ((p in g) <-> ((p in ppw) /\ is_au_pair(a, p))), sp(p, (p in g) <-> ((p in ppw) /\ is_au_pair(a, p))));
+
+  theorem nat_add_unique (a b r1 r2: set): is_nat_add(a, b, r1) -> is_nat_add(a, b, r2) -> r1 = r2 :=
+    fresh ur;
+    let main : (ur = r2) -> is_nat_add(a, b, r1) -> is_nat_add(a, b, r2) -> r1 = r2 :=
+      by {
+        intro hur hadd1 hadd2;
+        have hu : ((is_nat(a) /\ is_nat(b)) /\ is_nat(r1)) /\ in_all_add_tables(a, b, r1) := by { exact hadd1 };
+        cases hu with hnat hall; cases hnat with hab _r; cases hab with ha _b;
+        have hw : ex_omega := omega_mk; cases hw with w hwk;
+        have hpw : ex_powerset(w) := powerset_mk(w); cases hpw with pw hpwk;
+        have hppw : ex_powerset(pw) := powerset_mk(pw); cases hppw with ppw hppwk;
+        have hg_ex : ex_au_tab(ppw, a) := au_tab_mk(ppw, a); cases hg_ex with g hg;
+        have hgt : is_add_table(a, g) := by {
+          split;
+          { intro z0 hz0;
+            have hp_ex : ex_opair(z0, a) := opair_mk(z0, a); cases hp_ex with pr hpr;
+            have hzw : z0 in w := by { have hwb : (z0 in w) <-> is_nat(z0) := by { apply omega_iff(z0, w); exact hwk }; rw [hwb]; soft_type };
+            have haw : a in w := by { have hwb : (a in w) <-> is_nat(a) := by { apply omega_iff(a, w); exact hwk }; rw [hwb]; exact ha };
+            have hpp : pr in ppw := by { apply opair_in_ppw(w, pw, ppw, z0, a, pr); { exact hpwk }; { exact hppwk }; { exact hzw }; { exact haw }; { exact hpr } };
+            use pr; split;
+            { have hbi : (pr in g) <-> ((pr in ppw) /\ is_au_pair(a, pr)) := by { apply au_tab_bv(pr, g, ppw, a); exact hg };
+              rw [hbi]; split; { exact hpp };
+              { use z0; have hv : is_au_pair_v(a, z0, pr) := by {
+                  use a; split; { exact hpr };
+                  { split; { split; { soft_type }; { exact ha } };
+                    { intro q hq; have hqa : q = a := by { apply nat_add_zero_inv(a, z0, q); { exact hz0 }; { exact hq } }; eq_chain };
+                  };
+                }; exact hv };
+            };
+            { exact hpr };
+          };
+          { intro k kk v vv hst;
+            cases hst with hmk hvv; cases hmk with hm hkk;
+            cases hm with pr0 hpr0; cases hpr0 with hp0g hp0op;
+            have hbi0 : (pr0 in g) <-> ((pr0 in ppw) /\ is_au_pair(a, pr0)) := by { apply au_tab_bv(pr0, g, ppw, a); exact hg };
+            rw [hbi0] at hp0g; cases hp0g with _p hex0;
+            cases hex0 with k0 hk0; cases hk0 with v0 hv0; cases hv0 with hop0 hprop0;
+            have hpu0 : (is_nat(k0) /\ is_nat(v0)) /\ all_add_uniq(a, k0, v0) := by { exact hprop0 };
+            cases hpu0 with hn0 hih0; cases hn0 with hk0n hv0n;
+            have heqk : k0 = k := by { apply opair_fst_eq(k0, v0, k, v, pr0); { exact hop0 }; { exact hp0op } };
+            have heqv : v0 = v := by { apply opair_snd_eq(k0, v0, k, v, pr0); { exact hop0 }; { exact hp0op } };
+            have hkkn : is_nat(kk) := by { apply nat_succ(k0, kk); { exact hk0n }; { rw [heqk]; exact hkk } };
+            have hvvn : is_nat(vv) := by { apply nat_succ(v0, vv); { exact hv0n }; { rw [heqv]; exact hvv } };
+            have hkkw : kk in w := by { have hwb : (kk in w) <-> is_nat(kk) := by { apply omega_iff(kk, w); exact hwk }; rw [hwb]; exact hkkn };
+            have hvvw : vv in w := by { have hwb : (vv in w) <-> is_nat(vv) := by { apply omega_iff(vv, w); exact hwk }; rw [hwb]; exact hvvn };
+            have hp_ex : ex_opair(kk, vv) := opair_mk(kk, vv); cases hp_ex with pr1 hpr1;
+            have hpp1 : pr1 in ppw := by { apply opair_in_ppw(w, pw, ppw, kk, vv, pr1); { exact hpwk }; { exact hppwk }; { exact hkkw }; { exact hvvw }; { exact hpr1 } };
+            use pr1; split;
+            { have hbi1 : (pr1 in g) <-> ((pr1 in ppw) /\ is_au_pair(a, pr1)) := by { apply au_tab_bv(pr1, g, ppw, a); exact hg };
+              rw [hbi1]; split; { exact hpp1 };
+              { use kk; have hv : is_au_pair_v(a, kk, pr1) := by {
+                  use vv; split; { exact hpr1 };
+                  { split; { split; { exact hkkn }; { exact hvvn } };
+                    { intro q hq;
+                      have hpred : ex_add_pred(a, k, q) := by { apply nat_add_succ_inv(a, k, kk, q); { exact hq }; { exact hkk } };
+                      cases hpred with qp hqp; cases hqp with hqp_add hqp_s;
+                      have hqp0 : is_nat_add(a, k0, qp) := by { arith };
+                      have hv0q : v0 = qp := by { apply all_add_uniq_bv(qp, a, k0, v0); { exact hih0 }; { exact hqp0 } };
+                      apply succ_unique(v, vv, q); { exact hvv }; { arith };
+                    };
+                  };
+                }; exact hv };
+            };
+            { exact hpr1 };
+          };
+        };
+        have hmb : maps_to(g, b, r1) := by { apply in_all_add_elim_bv(g, a, b, r1); { exact hall }; { exact hgt } };
+        cases hmb with pr hpr; cases hpr with hpg hpop;
+        have hbi : (pr in g) <-> ((pr in ppw) /\ is_au_pair(a, pr)) := by { apply au_tab_bv(pr, g, ppw, a); exact hg };
+        rw [hbi] at hpg; cases hpg with _p hex;
+        cases hex with xb hxb; cases hxb with yr hyr; cases hyr with hop hprop;
+        have hpu : (is_nat(xb) /\ is_nat(yr)) /\ all_add_uniq(a, xb, yr) := by { exact hprop };
+        cases hpu with _hn hall_u;
+        have heqb : xb = b := by { apply opair_fst_eq(xb, yr, b, r1, pr); { exact hop }; { exact hpop } };
+        have heqr : yr = r1 := by { apply opair_snd_eq(xb, yr, b, r1, pr); { exact hop }; { exact hpop } };
+        have ha2 : is_nat_add(a, xb, ur) := by { arith };
+        have heq : yr = ur := by { apply all_add_uniq_bv(ur, a, xb, yr); { exact hall_u }; { exact ha2 } };
+        eq_chain;
+      };
+    ax_mp(; ax_6(ur, r2), ex_elim(ur, _, _; main));
+
+  theorem nat_add_assoc (a b c ab bc lhs: set):
+    is_nat_add(a, b, ab) -> is_nat_add(ab, c, lhs) -> is_nat_add(b, c, bc) -> is_nat_add(a, bc, lhs) :=
+    by {
+      intro hab h1 hbc;
+      have hex : ex_assoc_mid(a, b, c, lhs) := by { apply nat_add_assoc_ex(a, b, c, ab, lhs); { exact hab }; { exact h1 } };
+      cases hex with bc0 hbc0; cases hbc0 with h2 h3;
+      have heq : bc0 = bc := by { apply nat_add_unique(b, c, bc0, bc); { exact h2 }; { exact hbc } };
+      arith;
+    };
+
+  -- 3. Natural multiplication commutativity (`0 * b = 0`, `s(a) * b = a*b + b`, `a * b = b * a`)
+  def is_zm_sep (u w z: set) {.n: set}: wff := forall n, (n in u) <-> ((n in w) /\ is_nat_mul(z, n, z));
+  def ex_zm_sep (w z: set) {.u: set}: wff := exists u, is_zm_sep(u, w, z);
+  theorem zm_sep_mk (w z: set): ex_zm_sep(w, z) := fresh u n; conv(ex_zm_sep(w, z), ax_sep(u, n, w, is_nat_mul(z, n, z)));
+  theorem zm_sep_bv {n: set} (u w z: set): is_zm_sep(u, w, z) -> ((n in u) <-> ((n in w) /\ is_nat_mul(z, n, z))) :=
+    conv(is_zm_sep(u, w, z) -> ((n in u) <-> ((n in w) /\ is_nat_mul(z, n, z))), sp(n, (n in u) <-> ((n in w) /\ is_nat_mul(z, n, z))));
+  theorem zm_sep_iff (x u w z: set): is_zm_sep(u, w, z) -> ((x in u) <-> ((x in w) /\ is_nat_mul(z, x, z))) :=
+    fresh n;
+    let step : (n = x) -> is_zm_sep(u, w, z) -> ((x in u) <-> ((x in w) /\ is_nat_mul(z, x, z))) :=
+      by { intro hnx hu; have hb : (n in u) <-> ((n in w) /\ is_nat_mul(z, n, z)) := by { apply zm_sep_bv(n, u, w, z); exact hu }; rw [<- hnx]; exact hb };
+    ax_mp(; ax_6(n, x), ex_elim(n, _, _; step));
+
+  theorem nat_zero_mul (z b: set): is_zero(z) -> is_nat(b) -> is_nat_mul(z, b, z) :=
+    by {
+      intro hz _st_b;
+      have hzn : is_nat(z) := by { soft_type };
+      have hw : ex_omega := omega_mk; cases hw with w hwk;
+      have hu : ex_zm_sep(w, z) := zm_sep_mk(w, z); cases hu with u huk;
+      have hbu : b in u := by {
+        induction _st_b;
+        { use z; split;
+          { have hb : (z in u) <-> ((z in w) /\ is_nat_mul(z, z, z)) := by { apply zm_sep_iff(z, u, w, z); exact huk };
+            rw [hb]; split;
+            { have hwb : (z in w) <-> is_nat(z) := by { apply omega_iff(z, w); exact hwk }; rw [hwb]; exact hzn };
+            { apply nat_mul_zero(z, z); { exact hzn }; { exact hz } };
+          };
+          { exact hz };
+        };
+        { intro k hku;
+          have hkb : (k in u) <-> ((k in w) /\ is_nat_mul(z, k, z)) := by { apply zm_sep_iff(k, u, w, z); exact huk };
+          rw [hkb] at hku; cases hku with hkw hkm;
+          have hkn : is_nat(k) := by { have hwb : (k in w) <-> is_nat(k) := by { apply omega_iff(k, w); exact hwk }; rw [hwb] at hkw; exact hkw };
+          have hs : ex_succ(k) := succ_mk(k); cases hs with s hks;
+          use s; split;
+          { have hsb : (s in u) <-> ((s in w) /\ is_nat_mul(z, s, z)) := by { apply zm_sep_iff(s, u, w, z); exact huk };
+            rw [hsb]; split;
+            { have hwb : (s in w) <-> is_nat(s) := by { apply omega_iff(s, w); exact hwk }; rw [hwb]; soft_type };
+            { apply nat_mul_succ_eq(z, k, s, z, z); { exact hkm }; { exact hks }; { arith } };
+          };
+          { exact hks };
+        };
+      };
+      have hbb : (b in u) <-> ((b in w) /\ is_nat_mul(z, b, z)) := by { apply zm_sep_iff(b, u, w, z); exact huk };
+      rw [hbb] at hbu; cases hbu with _w hres; exact hres;
+    };
+
+  -- Helper: `(p + b) + (a + 1) = (p + a) + (b + 1)` via `nat_add_assoc` + `nat_add_comm`
+  theorem add_four_swap (p a a1 b b1 pa pb res: set):
+    is_nat(p) -> is_nat(a) -> is_nat(b) ->
+    wsucc(a, a1) -> wsucc(b, b1) ->
+    is_nat_add(p, a, pa) -> is_nat_add(p, b, pb) -> is_nat_add(pb, a1, res) ->
+    is_nat_add(pa, b1, res) :=
+    by {
+      intro hp ha hb ha1 hb1 hpa hpb hres;
+      -- Let `pa_b = pa + b`, `p_b1 = p + b1`, etc.
+      have he_ab : ex_nat_add(a, b) := by { apply nat_add_total(a, b); { exact ha }; { exact hb } };
+      cases he_ab with ab hab;
+      have hba : is_nat_add(b, a, ab) := by { apply nat_add_comm(a, b, ab); exact hab };
+      have he_ab1 : ex_succ(ab) := succ_mk(ab); cases he_ab1 with ab1 hab1;
+      have h_b_a1 : is_nat_add(b, a1, ab1) := by { apply nat_add_succ_eq(b, a, a1, ab, ab1); { exact hba }; { exact ha1 }; { exact hab1 } };
+      have h_a_b1 : is_nat_add(a, b1, ab1) := by { apply nat_add_succ_eq(a, b, b1, ab, ab1); { exact hab }; { exact hb1 }; { exact hab1 } };
+      have h_p_ab1 : is_nat_add(p, ab1, res) := by { apply nat_add_assoc(p, b, a1, pb, ab1, res); { exact hpb }; { exact hres }; { exact h_b_a1 } };
+      have ha1_t : ex_nat_add(pa, b1) := by {
+        have hpan : is_nat(pa) := by { cases hpa with hn _x; cases hn with _y h1; exact h1 };
+        have hb1n : is_nat(b1) := by { apply nat_succ(b, b1); { exact hb }; { exact hb1 } };
+        apply nat_add_total(pa, b1); { exact hpan }; { exact hb1n };
+      };
+      cases ha1_t with r2 hr2;
+      have h_p_ab1_2 : is_nat_add(p, ab1, r2) := by { apply nat_add_assoc(p, a, b1, pa, ab1, r2); { exact hpa }; { exact hr2 }; { exact h_a_b1 } };
+      have heq : r2 = res := by { apply nat_add_unique(p, ab1, r2, res); { exact h_p_ab1_2 }; { exact h_p_ab1 } };
+      arith;
+    };
+
+  def succ_mul_prop (a1 k v: set) {.r: set}: wff := forall r, is_nat_add(v, k, r) -> is_nat_mul(a1, k, r);
+  theorem succ_mul_prop_elim (a1 k v r: set): succ_mul_prop(a1, k, v) -> is_nat_add(v, k, r) -> is_nat_mul(a1, k, r) :=
+    fresh ur;
+    let step : (ur = r) -> succ_mul_prop(a1, k, v) -> is_nat_add(v, k, r) -> is_nat_mul(a1, k, r) :=
+      by {
+        intro hu hp ha;
+        have h1 : is_nat_add(v, k, ur) -> is_nat_mul(a1, k, ur) := by { apply sp(ur, is_nat_add(v, k, ur) -> is_nat_mul(a1, k, ur)); exact hp };
+        rw [<- hu]; apply h1; arith;
+      };
+    ax_mp(; ax_6(ur, r), ex_elim(ur, _, _; step));
+  def is_sm_pair (a1 p: set) {.k .v: set}: wff := exists k, exists v, wopair(k, v, p) /\ ((is_nat(k) /\ is_nat(v)) /\ succ_mul_prop(a1, k, v));
+  def is_sm_pair_v (a1 k p: set) {.v: set}: wff := exists v, wopair(k, v, p) /\ ((is_nat(k) /\ is_nat(v)) /\ succ_mul_prop(a1, k, v));
+  def is_sm_tab (g ppw a1: set) {.p: set}: wff := forall p, (p in g) <-> ((p in ppw) /\ is_sm_pair(a1, p));
+  def ex_sm_tab (ppw a1: set) {.g: set}: wff := exists g, is_sm_tab(g, ppw, a1);
+  theorem sm_tab_mk (ppw a1: set): ex_sm_tab(ppw, a1) := fresh g p; conv(ex_sm_tab(ppw, a1), ax_sep(g, p, ppw, is_sm_pair(a1, p)));
+  theorem sm_tab_bv {p: set} (g ppw a1: set): is_sm_tab(g, ppw, a1) -> ((p in g) <-> ((p in ppw) /\ is_sm_pair(a1, p))) :=
+    conv(is_sm_tab(g, ppw, a1) -> ((p in g) <-> ((p in ppw) /\ is_sm_pair(a1, p))), sp(p, (p in g) <-> ((p in ppw) /\ is_sm_pair(a1, p))));
+
+  theorem nat_mul_succ_l (a a1 b p p1: set):
+    is_nat_mul(a, b, p) -> wsucc(a, a1) -> is_nat_add(p, b, p1) -> is_nat_mul(a1, b, p1) :=
+    by {
+      intro hmul ha1 hp1;
+      have hu : ((is_nat(a) /\ is_nat(b)) /\ is_nat(p)) /\ in_all_mul_tables(a, b, p) := by { exact hmul };
+      cases hu with hnat hall; cases hnat with hab _p; cases hab with ha _b;
+      have ha1n : is_nat(a1) := by { apply nat_succ(a, a1); { exact ha }; { exact ha1 } };
+      have hw : ex_omega := omega_mk; cases hw with w hwk;
+      have hpw : ex_powerset(w) := powerset_mk(w); cases hpw with pw hpwk;
+      have hppw : ex_powerset(pw) := powerset_mk(pw); cases hppw with ppw hppwk;
+      have hg_ex : ex_sm_tab(ppw, a1) := sm_tab_mk(ppw, a1); cases hg_ex with g hg;
+      have hgt : is_mul_table(a, g) := by {
+        split;
+        { intro z0 hz0;
+          have hz0n : is_nat(z0) := by { soft_type };
+          have hp_ex : ex_opair(z0, z0) := opair_mk(z0, z0); cases hp_ex with pr hpr;
+          have hzw : z0 in w := by { have hwb : (z0 in w) <-> is_nat(z0) := by { apply omega_iff(z0, w); exact hwk }; rw [hwb]; exact hz0n };
+          have hpp : pr in ppw := by { apply opair_in_ppw(w, pw, ppw, z0, z0, pr); { exact hpwk }; { exact hppwk }; { exact hzw }; { exact hzw }; { exact hpr } };
+          use pr; split;
+          { have hbi : (pr in g) <-> ((pr in ppw) /\ is_sm_pair(a1, pr)) := by { apply sm_tab_bv(pr, g, ppw, a1); exact hg };
+            rw [hbi]; split; { exact hpp };
+            { use z0; have hv : is_sm_pair_v(a1, z0, pr) := by {
+                use z0; split; { exact hpr };
+                { split; { split; { exact hz0n }; { exact hz0n } };
+                  { intro q hq; have hqz : q = z0 := by { apply nat_add_zero_inv(z0, z0, q); { exact hz0 }; { exact hq } }; rw [hqz]; apply nat_mul_zero(a1, z0); { exact ha1n }; { exact hz0 } };
+                };
+              }; exact hv };
+          };
+          { exact hpr };
+        };
+        { intro k kk v vv hst;
+          cases hst with hmk hva; cases hmk with hm hkk;
+          cases hm with pr0 hpr0; cases hpr0 with hp0g hp0op;
+          have hbi0 : (pr0 in g) <-> ((pr0 in ppw) /\ is_sm_pair(a1, pr0)) := by { apply sm_tab_bv(pr0, g, ppw, a1); exact hg };
+          rw [hbi0] at hp0g; cases hp0g with _p hex0;
+          cases hex0 with k0 hk0; cases hk0 with v0 hv0; cases hv0 with hop0 hprop0;
+          cases hprop0 with hn0 hih0; cases hn0 with hk0n hv0n;
+          have heqk : k0 = k := by { apply opair_fst_eq(k0, v0, k, v, pr0); { exact hop0 }; { exact hp0op } };
+          have heqv : v0 = v := by { apply opair_snd_eq(k0, v0, k, v, pr0); { exact hop0 }; { exact hp0op } };
+          have hkn : is_nat(k) := by { arith };
+          have hvn : is_nat(v) := by { arith };
+          have hkkn : is_nat(kk) := by { apply nat_succ(k, kk); { exact hkn }; { exact hkk } };
+          have hvvn : is_nat(vv) := by { apply nat_add_closed(v, a, vv); { exact hvn }; { exact ha }; { exact hva } };
+          have hkkw : kk in w := by { have hwb : (kk in w) <-> is_nat(kk) := by { apply omega_iff(kk, w); exact hwk }; rw [hwb]; exact hkkn };
+          have hvvw : vv in w := by { have hwb : (vv in w) <-> is_nat(vv) := by { apply omega_iff(vv, w); exact hwk }; rw [hwb]; exact hvvn };
+          have hp_ex : ex_opair(kk, vv) := opair_mk(kk, vv); cases hp_ex with pr1 hpr1;
+          have hpp1 : pr1 in ppw := by { apply opair_in_ppw(w, pw, ppw, kk, vv, pr1); { exact hpwk }; { exact hppwk }; { exact hkkw }; { exact hvvw }; { exact hpr1 } };
+          use pr1; split;
+          { have hbi1 : (pr1 in g) <-> ((pr1 in ppw) /\ is_sm_pair(a1, pr1)) := by { apply sm_tab_bv(pr1, g, ppw, a1); exact hg };
+            rw [hbi1]; split; { exact hpp1 };
+            { use kk; have hv : is_sm_pair_v(a1, kk, pr1) := by {
+                use vv; split; { exact hpr1 };
+                { split; { split; { exact hkkn }; { exact hvvn } };
+                  { intro q hq;
+                    have hvk_ex : ex_nat_add(v, k) := by { apply nat_add_total(v, k); { exact hvn }; { exact hkn } };
+                    cases hvk_ex with vk hvk;
+                    have hvkn : is_nat(vk) := by { cases hvk with hn _x; cases hn with _y h1; exact h1 };
+                    have hih_m0 : is_nat_mul(a1, k0, vk) := by { apply succ_mul_prop_elim(a1, k0, v0, vk); { exact hih0 }; { arith } };
+                    have hih_m : is_nat_mul(a1, k, vk) := by { rw [<- heqk]; exact hih_m0 };
+                    have hres_ex : ex_nat_add(vk, a1) := by { apply nat_add_total(vk, a1); { exact hvkn }; { exact ha1n } };
+                    cases hres_ex with q2 hq2;
+                    have hsw : is_nat_add(vv, kk, q2) := by { apply add_four_swap(v, a, a1, k, kk, vv, vk, q2); { exact hvn }; { exact ha }; { exact hkn }; { exact ha1 }; { exact hkk }; { exact hva }; { exact hvk }; { exact hq2 } };
+                    have hqq : q2 = q := by { apply nat_add_unique(vv, kk, q2, q); { exact hsw }; { exact hq } };
+                    apply eq_nat_mul(a1, a1, kk, kk, q2, q);
+                    { refl }; { refl }; { exact hqq };
+                    { apply nat_mul_succ_eq(a1, k, kk, vk, q2); { exact hih_m }; { exact hkk }; { exact hq2 } };
+                  };
+                };
+              }; exact hv };
+          };
+          { exact hpr1 };
+        };
+      };
+      have hmb : maps_to(g, b, p) := by { apply in_all_mul_elim_bv(g, a, b, p); { exact hall }; { exact hgt } };
+      cases hmb with pr hpr; cases hpr with hpg hpop;
+      have hbi : (pr in g) <-> ((pr in ppw) /\ is_sm_pair(a1, pr)) := by { apply sm_tab_bv(pr, g, ppw, a1); exact hg };
+      rw [hbi] at hpg; cases hpg with _p hex;
+      cases hex with xb hxb; cases hxb with yr hyr; cases hyr with hop hprop;
+      cases hprop with _hn hsm;
+      have heqb : xb = b := by { apply opair_fst_eq(xb, yr, b, p, pr); { exact hop }; { exact hpop } };
+      have heqp : yr = p := by { apply opair_snd_eq(xb, yr, b, p, pr); { exact hop }; { exact hpop } };
+      have ha_ok : is_nat_add(yr, xb, p1) := by { arith };
+      have hres0 : is_nat_mul(a1, xb, p1) := by { apply succ_mul_prop_elim(a1, xb, yr, p1); { exact hsm }; { exact ha_ok } };
+      apply eq_nat_mul(a1, a1, xb, b, p1, p1); { refl }; { exact heqb }; { refl }; { exact hres0 };
+    };
+
+  def is_mc_pair (a p: set) {.k .v: set}: wff := exists k, exists v, wopair(k, v, p) /\ is_nat_mul(k, a, v);
+  def is_mc_pair_v (a k p: set) {.v: set}: wff := exists v, wopair(k, v, p) /\ is_nat_mul(k, a, v);
+  def is_mc_tab (g ppw a: set) {.p: set}: wff := forall p, (p in g) <-> ((p in ppw) /\ is_mc_pair(a, p));
+  def ex_mc_tab (ppw a: set) {.g: set}: wff := exists g, is_mc_tab(g, ppw, a);
+  theorem mc_tab_mk (ppw a: set): ex_mc_tab(ppw, a) := fresh g p; conv(ex_mc_tab(ppw, a), ax_sep(g, p, ppw, is_mc_pair(a, p)));
+  theorem mc_tab_bv {p: set} (g ppw a: set): is_mc_tab(g, ppw, a) -> ((p in g) <-> ((p in ppw) /\ is_mc_pair(a, p))) :=
+    conv(is_mc_tab(g, ppw, a) -> ((p in g) <-> ((p in ppw) /\ is_mc_pair(a, p))), sp(p, (p in g) <-> ((p in ppw) /\ is_mc_pair(a, p))));
+
+  theorem nat_mul_comm (a b p: set): is_nat_mul(a, b, p) -> is_nat_mul(b, a, p) :=
+    by {
+      intro hmul;
+      have hu : ((is_nat(a) /\ is_nat(b)) /\ is_nat(p)) /\ in_all_mul_tables(a, b, p) := by { exact hmul };
+      cases hu with hnat hall; cases hnat with hab _p; cases hab with ha _b;
+      have hw : ex_omega := omega_mk; cases hw with w hwk;
+      have hpw : ex_powerset(w) := powerset_mk(w); cases hpw with pw hpwk;
+      have hppw : ex_powerset(pw) := powerset_mk(pw); cases hppw with ppw hppwk;
+      have hg_ex : ex_mc_tab(ppw, a) := mc_tab_mk(ppw, a); cases hg_ex with g hg;
+      have hgt : is_mul_table(a, g) := by {
+        split;
+        { intro z0 hz0;
+          have hp_ex : ex_opair(z0, z0) := opair_mk(z0, z0); cases hp_ex with pr hpr;
+          have hzw : z0 in w := by { have hwb : (z0 in w) <-> is_nat(z0) := by { apply omega_iff(z0, w); exact hwk }; rw [hwb]; soft_type };
+          have hpp : pr in ppw := by { apply opair_in_ppw(w, pw, ppw, z0, z0, pr); { exact hpwk }; { exact hppwk }; { exact hzw }; { exact hzw }; { exact hpr } };
+          use pr; split;
+          { have hbi : (pr in g) <-> ((pr in ppw) /\ is_mc_pair(a, pr)) := by { apply mc_tab_bv(pr, g, ppw, a); exact hg };
+            rw [hbi]; split; { exact hpp };
+            { use z0; have hv : is_mc_pair_v(a, z0, pr) := by { use z0; split; { exact hpr }; { apply nat_zero_mul(z0, a); { exact hz0 }; { exact ha } } }; exact hv };
+          };
+          { exact hpr };
+        };
+        { intro k kk v vv hst;
+          cases hst with hmk hva; cases hmk with hm hkk;
+          cases hm with pr0 hpr0; cases hpr0 with hp0g hp0op;
+          have hbi0 : (pr0 in g) <-> ((pr0 in ppw) /\ is_mc_pair(a, pr0)) := by { apply mc_tab_bv(pr0, g, ppw, a); exact hg };
+          rw [hbi0] at hp0g; cases hp0g with _p hex0;
+          cases hex0 with k0 hk0; cases hk0 with v0 hv0; cases hv0 with hop0 hih0;
+          have heqk : k0 = k := by { apply opair_fst_eq(k0, v0, k, v, pr0); { exact hop0 }; { exact hp0op } };
+          have heqv : v0 = v := by { apply opair_snd_eq(k0, v0, k, v, pr0); { exact hop0 }; { exact hp0op } };
+          have hih : is_nat_mul(k, a, v) := by { apply eq_nat_mul(k0, k, a, a, v0, v); { exact heqk }; { refl }; { exact heqv }; { exact hih0 } };
+          have hnext : is_nat_mul(kk, a, vv) := by { apply nat_mul_succ_l(k, kk, a, v, vv); { exact hih }; { exact hkk }; { exact hva } };
+          have hkkn : is_nat(kk) := by { cases hnext with hn _x; cases hn with _y _z; cases _y with h1 _w; exact h1 };
+          have hvvn : is_nat(vv) := by { cases hnext with hn _x; cases hn with _y h1; exact h1 };
+          have hkkw : kk in w := by { have hwb : (kk in w) <-> is_nat(kk) := by { apply omega_iff(kk, w); exact hwk }; rw [hwb]; exact hkkn };
+          have hvvw : vv in w := by { have hwb : (vv in w) <-> is_nat(vv) := by { apply omega_iff(vv, w); exact hwk }; rw [hwb]; exact hvvn };
+          have hp_ex : ex_opair(kk, vv) := opair_mk(kk, vv); cases hp_ex with pr1 hpr1;
+          have hpp1 : pr1 in ppw := by { apply opair_in_ppw(w, pw, ppw, kk, vv, pr1); { exact hpwk }; { exact hppwk }; { exact hkkw }; { exact hvvw }; { exact hpr1 } };
+          use pr1; split;
+          { have hbi1 : (pr1 in g) <-> ((pr1 in ppw) /\ is_mc_pair(a, pr1)) := by { apply mc_tab_bv(pr1, g, ppw, a); exact hg };
+            rw [hbi1]; split; { exact hpp1 };
+            { use kk; have hv : is_mc_pair_v(a, kk, pr1) := by { use vv; split; { exact hpr1 }; { exact hnext } }; exact hv };
+          };
+          { exact hpr1 };
+        };
+      };
+      have hmb : maps_to(g, b, p) := by { apply in_all_mul_elim_bv(g, a, b, p); { exact hall }; { exact hgt } };
+      cases hmb with pr hpr; cases hpr with hpg hpop;
+      have hbi : (pr in g) <-> ((pr in ppw) /\ is_mc_pair(a, pr)) := by { apply mc_tab_bv(pr, g, ppw, a); exact hg };
+      rw [hbi] at hpg; cases hpg with _p hex;
+      cases hex with xb hxb; cases hxb with yr hyr; cases hyr with hop hres;
+      have heqb : xb = b := by { apply opair_fst_eq(xb, yr, b, p, pr); { exact hop }; { exact hpop } };
+      have heqp : yr = p := by { apply opair_snd_eq(xb, yr, b, p, pr); { exact hop }; { exact hpop } };
+      apply eq_nat_mul(xb, b, a, a, yr, p); { exact heqb }; { refl }; { exact heqp }; { exact hres };
+    };
+
+  -- 4. Integer multiplication commutativity (`Z` only!)
+  def ex_int_mul_mag (x y r: set) {.a .b .p: set}: wff :=
+    exists a b p, (is_int_abs(x, a) /\ is_int_abs(y, b)) /\ (is_nat_mul(a, b, p) /\ is_int_abs(r, p));
+
+  theorem int_mul_mag_intro {a b p: set} (x y r: set):
+    ((is_int_abs(x, a) /\ is_int_abs(y, b)) /\ (is_nat_mul(a, b, p) /\ is_int_abs(r, p))) -> ex_int_mul_mag(x, y, r) :=
+    by {
+      intro h;
+      have h3 : exists p, (is_int_abs(x, a) /\ is_int_abs(y, b)) /\ (is_nat_mul(a, b, p) /\ is_int_abs(r, p)) := by { apply ex_intro(p, _); exact h };
+      have h2 : exists b p, (is_int_abs(x, a) /\ is_int_abs(y, b)) /\ (is_nat_mul(a, b, p) /\ is_int_abs(r, p)) := by { apply ex_intro(b, _); exact h3 };
+      have h1 : exists a b p, (is_int_abs(x, a) /\ is_int_abs(y, b)) /\ (is_nat_mul(a, b, p) /\ is_int_abs(r, p)) := by { apply ex_intro(a, _); exact h2 };
+      exact h1;
+    };
+
+  theorem int_mul_comm (x y r: set): is_int_mul(x, y, r) -> is_int_mul(y, x, r) :=
+    by {
+      intro h;
+      cases h with htop hsgn;
+      cases htop with hty hmag;
+      cases hty with hxy hr; cases hxy with hx hy;
+      cases hsgn with hs12 hs3; cases hs12 with hs_nn hs_gg;
+      split;
+      { split;
+        { split; { split; { exact hy }; { exact hx } }; { exact hr } };
+        { have hm_f : ex_int_mul_mag(x, y, r) := by { exact hmag };
+          cases hm_f with a h1; cases h1 with b h2; cases h2 with p h3;
+          cases h3 with habs hmp; cases habs with hxa hyb; cases hmp with hm hrp;
+          have hm_c : is_nat_mul(b, a, p) := by { apply nat_mul_comm(a, b, p); exact hm };
+          have hm_out : ex_int_mul_mag(y, x, r) := by {
+            apply int_mul_mag_intro(b, a, p, y, x, r);
+            split; { split; { exact hyb }; { exact hxa } }; { split; { exact hm_c }; { exact hrp } };
+          };
+          exact hm_out;
+        };
+      };
+      { split;
+        { split;
+          { intro h1; cases h1 with ha hb; apply hs_nn; split; { exact hb }; { exact ha } };
+          { intro h1; cases h1 with ha hb; apply hs_gg; split; { exact hb }; { exact ha } };
+        };
+        { intro h1; apply hs3; cases h1 with hl hr2; { right; cases hl with ha hb; split; { exact hb }; { exact ha } }; { left; cases hr2 with ha hb; split; { exact hb }; { exact ha } } };
+      };
+    };
+
+  -- 5. Full cross-multiplied reduced rational addition commutativity on `ℚ` (`Z` only!)
+  theorem rat_cross_add_intro {p1 q1 p2 q2 p3 q3 t1 t2 num den lhs rhs: set} (x y r: set):
+    ((((rat_num_den(x, p1, q1) /\ rat_num_den(y, p2, q2)) /\ rat_num_den(r, p3, q3)) /\
+      ((is_int_mul(p1, q2, t1) /\ is_int_mul(p2, q1, t2)) /\ is_int_add(t1, t2, num))) /\
+      ((is_nat_mul(q1, q2, den) /\ is_int_mul(num, q3, lhs)) /\ is_int_mul(p3, den, rhs))) /\
+    lhs = rhs -> is_rat_cross_add(x, y, r) :=
+    by {
+      intro h;
+      have h12 : exists rhs, ((((rat_num_den(x, p1, q1) /\ rat_num_den(y, p2, q2)) /\ rat_num_den(r, p3, q3)) /\ ((is_int_mul(p1, q2, t1) /\ is_int_mul(p2, q1, t2)) /\ is_int_add(t1, t2, num))) /\ ((is_nat_mul(q1, q2, den) /\ is_int_mul(num, q3, lhs)) /\ is_int_mul(p3, den, rhs))) /\ lhs = rhs := by { apply ex_intro(rhs, _); exact h };
+      have h11 : exists lhs rhs, ((((rat_num_den(x, p1, q1) /\ rat_num_den(y, p2, q2)) /\ rat_num_den(r, p3, q3)) /\ ((is_int_mul(p1, q2, t1) /\ is_int_mul(p2, q1, t2)) /\ is_int_add(t1, t2, num))) /\ ((is_nat_mul(q1, q2, den) /\ is_int_mul(num, q3, lhs)) /\ is_int_mul(p3, den, rhs))) /\ lhs = rhs := by { apply ex_intro(lhs, _); exact h12 };
+      have h10 : exists den lhs rhs, ((((rat_num_den(x, p1, q1) /\ rat_num_den(y, p2, q2)) /\ rat_num_den(r, p3, q3)) /\ ((is_int_mul(p1, q2, t1) /\ is_int_mul(p2, q1, t2)) /\ is_int_add(t1, t2, num))) /\ ((is_nat_mul(q1, q2, den) /\ is_int_mul(num, q3, lhs)) /\ is_int_mul(p3, den, rhs))) /\ lhs = rhs := by { apply ex_intro(den, _); exact h11 };
+      have h9 : exists num den lhs rhs, ((((rat_num_den(x, p1, q1) /\ rat_num_den(y, p2, q2)) /\ rat_num_den(r, p3, q3)) /\ ((is_int_mul(p1, q2, t1) /\ is_int_mul(p2, q1, t2)) /\ is_int_add(t1, t2, num))) /\ ((is_nat_mul(q1, q2, den) /\ is_int_mul(num, q3, lhs)) /\ is_int_mul(p3, den, rhs))) /\ lhs = rhs := by { apply ex_intro(num, _); exact h10 };
+      have h8 : exists t2 num den lhs rhs, ((((rat_num_den(x, p1, q1) /\ rat_num_den(y, p2, q2)) /\ rat_num_den(r, p3, q3)) /\ ((is_int_mul(p1, q2, t1) /\ is_int_mul(p2, q1, t2)) /\ is_int_add(t1, t2, num))) /\ ((is_nat_mul(q1, q2, den) /\ is_int_mul(num, q3, lhs)) /\ is_int_mul(p3, den, rhs))) /\ lhs = rhs := by { apply ex_intro(t2, _); exact h9 };
+      have h7 : exists t1 t2 num den lhs rhs, ((((rat_num_den(x, p1, q1) /\ rat_num_den(y, p2, q2)) /\ rat_num_den(r, p3, q3)) /\ ((is_int_mul(p1, q2, t1) /\ is_int_mul(p2, q1, t2)) /\ is_int_add(t1, t2, num))) /\ ((is_nat_mul(q1, q2, den) /\ is_int_mul(num, q3, lhs)) /\ is_int_mul(p3, den, rhs))) /\ lhs = rhs := by { apply ex_intro(t1, _); exact h8 };
+      have h6 : exists q3 t1 t2 num den lhs rhs, ((((rat_num_den(x, p1, q1) /\ rat_num_den(y, p2, q2)) /\ rat_num_den(r, p3, q3)) /\ ((is_int_mul(p1, q2, t1) /\ is_int_mul(p2, q1, t2)) /\ is_int_add(t1, t2, num))) /\ ((is_nat_mul(q1, q2, den) /\ is_int_mul(num, q3, lhs)) /\ is_int_mul(p3, den, rhs))) /\ lhs = rhs := by { apply ex_intro(q3, _); exact h7 };
+      have h5 : exists p3 q3 t1 t2 num den lhs rhs, ((((rat_num_den(x, p1, q1) /\ rat_num_den(y, p2, q2)) /\ rat_num_den(r, p3, q3)) /\ ((is_int_mul(p1, q2, t1) /\ is_int_mul(p2, q1, t2)) /\ is_int_add(t1, t2, num))) /\ ((is_nat_mul(q1, q2, den) /\ is_int_mul(num, q3, lhs)) /\ is_int_mul(p3, den, rhs))) /\ lhs = rhs := by { apply ex_intro(p3, _); exact h6 };
+      have h4 : exists q2 p3 q3 t1 t2 num den lhs rhs, ((((rat_num_den(x, p1, q1) /\ rat_num_den(y, p2, q2)) /\ rat_num_den(r, p3, q3)) /\ ((is_int_mul(p1, q2, t1) /\ is_int_mul(p2, q1, t2)) /\ is_int_add(t1, t2, num))) /\ ((is_nat_mul(q1, q2, den) /\ is_int_mul(num, q3, lhs)) /\ is_int_mul(p3, den, rhs))) /\ lhs = rhs := by { apply ex_intro(q2, _); exact h5 };
+      have h3 : exists p2 q2 p3 q3 t1 t2 num den lhs rhs, ((((rat_num_den(x, p1, q1) /\ rat_num_den(y, p2, q2)) /\ rat_num_den(r, p3, q3)) /\ ((is_int_mul(p1, q2, t1) /\ is_int_mul(p2, q1, t2)) /\ is_int_add(t1, t2, num))) /\ ((is_nat_mul(q1, q2, den) /\ is_int_mul(num, q3, lhs)) /\ is_int_mul(p3, den, rhs))) /\ lhs = rhs := by { apply ex_intro(p2, _); exact h4 };
+      have h2 : exists q1 p2 q2 p3 q3 t1 t2 num den lhs rhs, ((((rat_num_den(x, p1, q1) /\ rat_num_den(y, p2, q2)) /\ rat_num_den(r, p3, q3)) /\ ((is_int_mul(p1, q2, t1) /\ is_int_mul(p2, q1, t2)) /\ is_int_add(t1, t2, num))) /\ ((is_nat_mul(q1, q2, den) /\ is_int_mul(num, q3, lhs)) /\ is_int_mul(p3, den, rhs))) /\ lhs = rhs := by { apply ex_intro(q1, _); exact h3 };
+      have h1 : exists p1 q1 p2 q2 p3 q3 t1 t2 num den lhs rhs, ((((rat_num_den(x, p1, q1) /\ rat_num_den(y, p2, q2)) /\ rat_num_den(r, p3, q3)) /\ ((is_int_mul(p1, q2, t1) /\ is_int_mul(p2, q1, t2)) /\ is_int_add(t1, t2, num))) /\ ((is_nat_mul(q1, q2, den) /\ is_int_mul(num, q3, lhs)) /\ is_int_mul(p3, den, rhs))) /\ lhs = rhs := by { apply ex_intro(p1, _); exact h2 };
+      exact h1;
+    };
+
+  theorem rat_add_comm (x y r: set): is_rat_add(x, y, r) -> is_rat_add(y, x, r) :=
+    by {
+      intro h;
+      cases h with hty hbody;
+      cases hty with hxy hr; cases hxy with hx hy;
+      split;
+      { split; { split; { exact hy }; { exact hx } }; { exact hr } };
+      { cases hbody with hint hcross;
+        { left; apply int_add_comm(x, y, r); exact hint };
+        { right;
+          cases hcross with hni hrc;
+          split;
+          { intro hbi; have hsw : is_int(x) /\ is_int(y) := by { cases hbi with ha hb; split; { exact hb }; { exact ha } }; contradiction };
+          { cases hrc with p1 c1; cases c1 with q1 c2; cases c2 with p2 c3; cases c3 with q2 c4;
+            cases c4 with p3 c5; cases c5 with q3 c6; cases c6 with t1 c7; cases c7 with t2 c8;
+            cases c8 with num c9; cases c9 with den c10; cases c10 with lhs c11; cases c11 with rhs c12;
+            cases c12 with hmain heq;
+            cases hmain with h12 h3;
+            cases h12 with h1 h2;
+            cases h1 with hnd12 hnd3; cases hnd12 with hnd1 hnd2;
+            cases h2 with htm hnum; cases htm with ht1 ht2;
+            cases h3 with hdl hrhs; cases hdl with hden hlhs;
+            have hnum_c : is_int_add(t2, t1, num) := by { apply int_add_comm(t1, t2, num); exact hnum };
+            have hden_c : is_nat_mul(q2, q1, den) := by { apply nat_mul_comm(q1, q2, den); exact hden };
+            apply rat_cross_add_intro(p2, q2, p1, q1, p3, q3, t2, t1, num, den, lhs, rhs, y, x, r);
+            split;
+            { split;
+              { split;
+                { split; { split; { exact hnd2 }; { exact hnd1 } }; { exact hnd3 } };
+                { split; { split; { exact ht2 }; { exact ht1 } }; { exact hnum_c } };
+              };
+              { split; { split; { exact hden_c }; { exact hlhs } }; { exact hrhs } };
+            };
+            { exact heq };
+          };
+        };
+      };
+    };
+
+}
+
+assert_budget nat_add_succ_inv <= [Z];
+assert_budget nat_add_unique   <= [Z];
+assert_budget nat_add_assoc    <= [Z];
+assert_budget nat_zero_mul     <= [Z];
+assert_budget nat_mul_succ_l   <= [Z];
+assert_budget nat_mul_comm     <= [Z];
+assert_budget int_mul_comm     <= [Z];
+assert_budget rat_add_comm     <= [Z];

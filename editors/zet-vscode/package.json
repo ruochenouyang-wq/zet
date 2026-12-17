@@ -1,0 +1,84 @@
+{
+  "name": "zet-lang",
+  "displayName": "Zet — Strength-Budgeted Set Theory",
+  "description": "Language support, live Proof InfoView, soft-type hover, and 9-tier axiom-strength budget meter for Zet (.zet).",
+  "version": "0.4.0",
+  "publisher": "zet-lang",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Linters"
+  ],
+  "keywords": [
+    "zet",
+    "set-theory",
+    "zfc",
+    "mm0",
+    "theorem-prover",
+    "proof-assistant",
+    "lsp"
+  ],
+  "activationEvents": [
+    "onLanguage:zet"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "zet",
+        "aliases": [
+          "Zet",
+          "zet"
+        ],
+        "extensions": [
+          ".zet"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "zet",
+        "scopeName": "source.zet",
+        "path": "./syntaxes/zet.tmLanguage.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "zet.openInfoView",
+        "title": "Zet: Open Proof InfoView & Budget Meter"
+      },
+      {
+        "command": "zet.verifyFile",
+        "title": "Zet: Verify Active File (Dual-Oracle)"
+      },
+      {
+        "command": "zet.restartServer",
+        "title": "Zet: Restart Language Server"
+      }
+    ],
+    "configuration": {
+      "title": "Zet",
+      "properties": {
+        "zet.executablePath": {
+          "type": "string",
+          "default": "zet",
+          "description": "Path to the compiled `zet` CLI binary (or `zet` if on PATH)."
+        },
+        "zet.rootPath": {
+          "type": "string",
+          "default": "",
+          "description": "Optional explicit Zet toolchain root containing spec/zet_zfc.mm0 and tools/."
+        },
+        "zet.cacheDir": {
+          "type": "string",
+          "default": "",
+          "description": "Optional incremental build cache directory passed to `zet verify --cache-dir`."
+        }
+      }
+    }
+  }
+}

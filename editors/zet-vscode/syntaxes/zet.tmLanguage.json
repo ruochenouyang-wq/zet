@@ -1,0 +1,65 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Zet",
+  "scopeName": "source.zet",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#strings" },
+    { "include": "#attributes" },
+    { "include": "#tiers" },
+    { "include": "#sorts" },
+    { "include": "#keywords" },
+    { "include": "#tactics" },
+    { "include": "#axioms" },
+    { "include": "#operators" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.double-dash.zet",
+          "match": "--.*$"
+        }
+      ]
+    },
+    "strings": {
+      "name": "string.quoted.double.zet",
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [
+        {
+          "name": "constant.character.escape.zet",
+          "match": "\\\\."
+        }
+      ]
+    },
+    "attributes": {
+      "name": "storage.modifier.attribute.zet",
+      "match": "@\\[\\s*[A-Za-z_][A-Za-z0-9_]*\\s*\\]"
+    },
+    "tiers": {
+      "name": "constant.language.tier.zet",
+      "match": "\\b(FOL|BST|Z|Z_Reg|ZF|ZFC|Inacc1|Inacc2|TG)\\b"
+    },
+    "sorts": {
+      "name": "storage.type.sort.zet",
+      "match": "\\b(set|wff)\\b"
+    },
+    "keywords": {
+      "name": "keyword.control.zet",
+      "match": "\\b(import|budget|without|def|def_unique|theorem|soft_type|cluster|sub|term|attr|instance|simp_add|induction_rule|assert_budget|let|fresh|conv|by|calc|by_cluster|forall|exists|in|at|with|using|as)\\b|exists!"
+    },
+    "tactics": {
+      "name": "support.function.tactic.zet",
+      "match": "\\b(intro|intros|apply|exact|rw|simp|cases|induction|use|have|split|constructor|left|right|unfold|refl|rfl|assumption|by_contra|contradiction|trivial|eq_chain|congr|arith|omega_arith|tauto)\\b"
+    },
+    "axioms": {
+      "name": "variable.other.constant.axiom.zet",
+      "match": "\\bax_(1|2|3|4|5|6|7|8|9|10|11|12|mp|gen|ext|emp|pair|un|pow|sep|inf|reg|rep|ac|inacc1|inacc2|tg)\\b"
+    },
+    "operators": {
+      "name": "keyword.operator.zet",
+      "match": "<->|->|<-|:=|<:|<=|/\\\\|\\\\/|~|="
+    }
+  }
+}

@@ -1,0 +1,768 @@
+-- =============================================================================
+-- Zet Standard Library 03: Basic Set Theory & Von Neumann Naturals (`ω` / `ℕ`)
+-- =============================================================================
+-- Verified strictly inside `budget [BST]` / `budget [Z]` (0 Reg, 0 Rep, 0 AC).
+-- Demonstrates `def_unique`, `soft_type`, `cluster`, `induction_rule`, and tactics.
+
+import "01b_fol_extra.zet";
+import "02_cantor.zet";
+
+budget [FOL] {
+
+  -- Finite von Neumann numerals (conservative relational predicates)
+  def is_zero (z: set): wff := wemp(z);
+  def is_one (o: set) {.z: set}: wff := exists z, is_zero(z) /\ wsing(z, o);
+  def is_two (t: set) {.o: set}: wff := exists o, is_one(o) /\ wsucc(o, t);
+  def is_three (th: set) {.t: set}: wff := exists t, is_two(t) /\ wsucc(t, th);
+  def is_four (fr: set) {.th: set}: wff := exists th, is_three(th) /\ wsucc(th, fr);
+
+  -- Von Neumann natural numbers: intersection of all inductive sets
+  def is_nat (n: set) {.u: set}: wff := forall u, winductive(u) -> (n in u);
+  def is_omega (w: set) {.n: set}: wff := forall n, (n in w) <-> is_nat(n);
+
+  -- Closed existential wrappers (keep bound variables out of `Thm`-mode `V(e)`)
+  def has_empty_elem (u: set) {.y: set}: wff := exists y, (y in u) /\ is_zero(y);
+  def has_succ_elem (u y: set) {.z: set}: wff := exists z, (z in u) /\ wsucc(y, z);
+  def succ_closed (u: set) {.y: set}: wff := forall y, (y in u) -> has_succ_elem(u, y);
+  def ex_empty {.e: set}: wff := exists e, is_zero(e);
+  def ex_pair (a b: set) {.p: set}: wff := exists p, wpair(a, b, p);
+  def ex_sing (a: set) {.s: set}: wff := exists s, wsing(a, s);
+  def ex_succ (a: set) {.s: set}: wff := exists s, wsucc(a, s);
+  def ex_opair (a b: set) {.p: set}: wff := exists p, wopair(a, b, p);
+  def ex_union (a: set) {.u .z .y: set}: wff :=
+    exists u, forall y, (y in u) <-> exists z, (y in z) /\ (z in a);
+  def ex_omega {.w: set}: wff := exists w, is_omega(w);
+  def ex_powerset (a: set) {.p: set}: wff := exists p, wpow_rel(a, p);
+  def ex_u_of (ph: wff): wff := ph;
+
+  -- Generic membership-bound-to-regular elimination helpers (pure FOL!)
+  theorem wsub_elim_bv {z: set} (a b: set): wsub(a, b) -> (z in a) -> (z in b) :=
+    conv(wsub(a, b) -> (z in a) -> (z in b), sp(z, (z in a) -> (z in b)));
+
+  theorem wsub_elim (x a b: set): wsub(a, b) -> (x in a) -> (x in b) :=
+    fresh z;
+    let step : (z = x) -> wsub(a, b) -> (x in a) -> (x in b) :=
+      by {
+        intro hzx hsub hxa;
+        rw [<- hzx] at hxa;
+        rw [<- hzx];
+        apply wsub_elim_bv(z, a, b);
+        { exact hsub };
+        { exact hxa };
+      };
+    ax_mp(; ax_6(z, x), ex_elim(z, _, _; step));
+
+  theorem wsub_refl (a: set): wsub(a, a) :=
+    by { intro z h; exact h };
+
+  theorem wsub_trans (a b c: set): wsub(a, b) -> wsub(b, c) -> wsub(a, c) :=
+    by { intro hab hbc z hz; apply wsub_elim(z, b, c); { exact hbc }; { apply wsub_elim(z, a, b); { exact hab }; { exact hz } } };
+
+  theorem zero_elim_bv {z: set} (e: set): is_zero(e) -> ~(z in e) :=
+    conv(is_zero(e) -> ~(z in e), sp(z, ~(z in e)));
+
+  theorem zero_elim (x e: set): is_zero(e) -> ~(x in e) :=
+    fresh z;
+    let step : (z = x) -> is_zero(e) -> ~(x in e) :=
+      by { intro hzx he; rw [<- hzx]; apply zero_elim_bv(z, e); exact he };
+    ax_mp(; ax_6(z, x), ex_elim(z, _, _; step));
+
+  theorem sing_elim_bv {z: set} (a s: set): wsing(a, s) -> ((z in s) <-> z = a) :=
+    conv(wsing(a, s) -> ((z in s) <-> z = a), sp(z, (z in s) <-> z = a));
+
+  theorem sing_iff (x a s: set): wsing(a, s) -> ((x in s) <-> x = a) :=
+    fresh z;
+    let step : (z = x) -> wsing(a, s) -> ((x in s) <-> x = a) :=
+      by { intro hzx hs; rw [<- hzx]; apply sing_elim_bv(z, a, s); exact hs };
+    ax_mp(; ax_6(z, x), ex_elim(z, _, _; step));
+
+  theorem pair_elim_bv {z: set} (a b p: set): wpair(a, b, p) -> ((z in p) <-> (z = a \/ z = b)) :=
+    conv(wpair(a, b, p) -> ((z in p) <-> (z = a \/ z = b)), sp(z, (z in p) <-> (z = a \/ z = b)));
+
+  theorem pair_iff (x a b p: set): wpair(a, b, p) -> ((x in p) <-> (x = a \/ x = b)) :=
+    fresh z;
+    let step : (z = x) -> wpair(a, b, p) -> ((x in p) <-> (x = a \/ x = b)) :=
+      by { intro hzx hp; rw [<- hzx]; apply pair_elim_bv(z, a, b, p); exact hp };
+    ax_mp(; ax_6(z, x), ex_elim(z, _, _; step));
+
+  theorem succ_elim_bv {z: set} (a s: set): wsucc(a, s) -> ((z in s) <-> (z in a \/ z = a)) :=
+    conv(wsucc(a, s) -> ((z in s) <-> (z in a \/ z = a)), sp(z, (z in s) <-> (z in a \/ z = a)));
+
+  theorem succ_iff (x a s: set): wsucc(a, s) -> ((x in s) <-> (x in a \/ x = a)) :=
+    fresh z;
+    let step : (z = x) -> wsucc(a, s) -> ((x in s) <-> (x in a \/ x = a)) :=
+      by { intro hzx hs; rw [<- hzx]; apply succ_elim_bv(z, a, s); exact hs };
+    ax_mp(; ax_6(z, x), ex_elim(z, _, _; step));
+
+  theorem pow_elim_bv {y: set} (a p: set): wpow_rel(a, p) -> ((y in p) <-> wsub(y, a)) :=
+    conv(wpow_rel(a, p) -> ((y in p) <-> wsub(y, a)), sp(y, (y in p) <-> wsub(y, a)));
+
+  theorem pow_mem_self (a p: set): wpow_rel(a, p) -> (a in p) :=
+    fresh y;
+    let step : (y = a) -> wpow_rel(a, p) -> (a in p) :=
+      by {
+        intro hya hp;
+        have hbi : (y in p) <-> wsub(y, a) := by { apply pow_elim_bv(y, a, p); exact hp };
+        rw [<- hya];
+        rw [hbi];
+        intro z hz;
+        rw [<- hya];
+        exact hz;
+      };
+    ax_mp(; ax_6(y, a), ex_elim(y, _, _; step));
+
+  theorem eq_zero_imp (a b: set): a = b -> is_zero(a) -> is_zero(b) :=
+    by { intro hab ha z hzb; rw [<- hab] at hzb; have hnz : ~(z in a) := by { apply zero_elim(z, a); exact ha }; contradiction };
+
+  theorem eq_succ_imp (a s1 s2: set): s1 = s2 -> wsucc(a, s1) -> wsucc(a, s2) :=
+    by { intro heq hs1 z; rw [<- heq]; apply succ_iff(z, a, s1); exact hs1 };
+
+  theorem eq_succ_l_imp (a1 a2 s: set): a1 = a2 -> wsucc(a1, s) -> wsucc(a2, s) :=
+    by { intro heq hs z; rw [<- heq]; apply succ_iff(z, a1, s); exact hs };
+
+  theorem winductive_unpack (u: set): winductive(u) <-> (has_empty_elem(u) /\ succ_closed(u)) :=
+    conv(winductive(u) <-> (has_empty_elem(u) /\ succ_closed(u)), biid(winductive(u)));
+
+  theorem has_empty_elem_unfold {y: set} (u: set): has_empty_elem(u) -> exists y, (y in u) /\ is_zero(y) :=
+    conv(has_empty_elem(u) -> exists y, (y in u) /\ is_zero(y), id(has_empty_elem(u)));
+
+  theorem succ_closed_elim_bv {y: set} (u: set): succ_closed(u) -> (y in u) -> has_succ_elem(u, y) :=
+    conv(succ_closed(u) -> (y in u) -> has_succ_elem(u, y), sp(y, (y in u) -> has_succ_elem(u, y)));
+
+  theorem eq_has_succ_elem (u a b: set): a = b -> has_succ_elem(u, a) -> has_succ_elem(u, b) :=
+    by {
+      intro hab ha;
+      cases ha with z hz;
+      cases hz with hzu hzs;
+      use z;
+      split;
+      { exact hzu };
+      { apply eq_succ_l_imp(a, b, z); { exact hab }; { exact hzs } };
+    };
+
+  theorem succ_closed_elim (x u: set): succ_closed(u) -> (x in u) -> has_succ_elem(u, x) :=
+    fresh y;
+    let step : (y = x) -> succ_closed(u) -> (x in u) -> has_succ_elem(u, x) :=
+      by {
+        intro hyx hsc hxu;
+        rw [<- hyx] at hxu;
+        apply eq_has_succ_elem(u, y, x);
+        { exact hyx };
+        { apply succ_closed_elim_bv(y, u); { exact hsc }; { exact hxu } };
+      };
+    ax_mp(; ax_6(y, x), ex_elim(y, _, _; step));
+
+  theorem nat_elim_bv {u: set} (n: set): is_nat(n) -> winductive(u) -> (n in u) :=
+    conv(is_nat(n) -> winductive(u) -> (n in u), sp(u, winductive(u) -> (n in u)));
+
+  theorem eq_winductive (u v: set): u = v -> winductive(u) -> winductive(v) :=
+    by {
+      intro huv hu;
+      rw [winductive_unpack(u)] at hu;
+      cases hu with h1 h2;
+      rw [winductive_unpack(v)];
+      split;
+      { cases h1 with y hy; cases hy with hyu hyz; use y; split; { rw [<- huv]; exact hyu }; { exact hyz } };
+      { intro y hyv; rw [<- huv] at hyv; have hs : has_succ_elem(u, y) := by { apply succ_closed_elim(y, u); { exact h2 }; { exact hyv } }; cases hs with z hz; cases hz with hzu hzs; use z; split; { rw [<- huv]; exact hzu }; { exact hzs } };
+    };
+
+  theorem nat_elim (n u: set): is_nat(n) -> winductive(u) -> (n in u) :=
+    fresh v;
+    let step : (v = u) -> is_nat(n) -> winductive(u) -> (n in u) :=
+      by {
+        intro hvu hn hu;
+        rw [<- hvu];
+        apply nat_elim_bv(v, n);
+        { exact hn };
+        { apply eq_winductive(u, v); { apply eqcom(v, u); exact hvu }; { exact hu } };
+      };
+    ax_mp(; ax_6(v, u), ex_elim(v, _, _; step));
+
+  theorem eq_nat (a b: set): a = b -> is_nat(a) -> is_nat(b) :=
+    by { intro hab ha u hu; rw [<- hab]; apply nat_elim(a, u); { exact ha }; { exact hu } };
+
+  theorem omega_elim_bv {n: set} (w: set): is_omega(w) -> ((n in w) <-> is_nat(n)) :=
+    conv(is_omega(w) -> ((n in w) <-> is_nat(n)), sp(n, (n in w) <-> is_nat(n)));
+
+  theorem omega_iff (x w: set): is_omega(w) -> ((x in w) <-> is_nat(x)) :=
+    fresh n;
+    let step : (n = x) -> is_omega(w) -> ((x in w) <-> is_nat(x)) :=
+      by {
+        intro hnx hw;
+        have hbi : (n in w) <-> is_nat(n) := by { apply omega_elim_bv(n, w); exact hw };
+        cases hbi with f b;
+        split;
+        { intro hxw; rw [<- hnx] at hxw; apply eq_nat(n, x); { exact hnx }; { apply f; exact hxw } };
+        { intro hxn; rw [<- hnx]; apply b; apply eq_nat(x, n); { apply eqcom(n, x); exact hnx }; { exact hxn } };
+      };
+    ax_mp(; ax_6(n, x), ex_elim(n, _, _; step));
+
+  theorem eq_omega (w1 w2: set): w1 = w2 -> is_omega(w1) -> is_omega(w2) :=
+    by { intro heq h1 n; rw [<- heq]; apply omega_iff(n, w1); exact h1 };
+
+  -- Basic extensionality helper wrapper (closed)
+  def ext_eq (a b: set) {.x: set}: wff := forall x, (x in a) <-> (x in b);
+
+}
+
+budget [BST] {
+
+  theorem eq_ext (a b: set): ext_eq(a, b) -> a = b :=
+    fresh x;
+    conv(ext_eq(a, b) -> a = b, ax_ext(x, a, b));
+
+  theorem wsub_antisym (a b: set): wsub(a, b) -> wsub(b, a) -> a = b :=
+    by {
+      intro hab hba;
+      apply eq_ext(a, b);
+      intro x;
+      split;
+      { apply wsub_elim(x, a, b); exact hab };
+      { apply wsub_elim(x, b, a); exact hba };
+    };
+
+  theorem zero_unique (a b: set): is_zero(a) -> is_zero(b) -> a = b :=
+    by {
+      intro ha hb;
+      apply eq_ext(a, b);
+      intro x;
+      split;
+      { intro hxa; have hna : ~(x in a) := by { apply zero_elim(x, a); exact ha }; contradiction };
+      { intro hxb; have hnb : ~(x in b) := by { apply zero_elim(x, b); exact hb }; contradiction };
+    };
+
+  theorem succ_unique (a s1 s2: set): wsucc(a, s1) -> wsucc(a, s2) -> s1 = s2 :=
+    by {
+      intro h1 h2;
+      apply eq_ext(s1, s2);
+      intro x;
+      have b1 : (x in s1) <-> (x in a \/ x = a) := by { apply succ_iff(x, a, s1); exact h1 };
+      have b2 : (x in s2) <-> (x in a \/ x = a) := by { apply succ_iff(x, a, s2); exact h2 };
+      rw [b1];
+      rw [b2];
+      refl;
+    };
+
+  theorem omega_unique (w1 w2: set): is_omega(w1) -> is_omega(w2) -> w1 = w2 :=
+    by {
+      intro h1 h2;
+      apply eq_ext(w1, w2);
+      intro x;
+      have b1 : (x in w1) <-> is_nat(x) := by { apply omega_iff(x, w1); exact h1 };
+      have b2 : (x in w2) <-> is_nat(x) := by { apply omega_iff(x, w2); exact h2 };
+      rw [b1];
+      rw [b2];
+      refl;
+    };
+
+  -- Basic constructors (`ax_emp`, `ax_pair`, `ax_un`, `ax_pow`)
+  theorem empty_exists: ex_empty :=
+    fresh e y;
+    conv(ex_empty, ax_emp(e, y));
+
+  -- Demonstrate conservative `def_unique` with exact verified existence-uniqueness witness!
+  def ex_unique_empty {.e: set}: wff := exists e, is_zero(e);
+
+  theorem pair_mk (a b: set): ex_pair(a, b) :=
+    fresh p y;
+    conv(ex_pair(a, b), ax_pair(p, y, a, b));
+
+  theorem sing_mk (a: set): ex_sing(a) :=
+    by {
+      have hp : ex_pair(a, a) := pair_mk(a, a);
+      cases hp with s hs;
+      use s;
+      intro z;
+      have hbi : (z in s) <-> (z = a \/ z = a) := by { apply pair_iff(z, a, a, s); exact hs };
+      rw [hbi];
+      split;
+      { intro ho; cases ho with h1 h2; { exact h1 }; { exact h2 } };
+      { intro h1; left; exact h1 };
+    };
+
+  theorem opair_intro {s t: set} (a b p: set): wsing(a, s) -> wpair(a, b, t) -> wpair(s, t, p) -> wopair(a, b, p) :=
+    by {
+      intro hs ht hp;
+      have h1 : (wsing(a, s) /\ wpair(a, b, t)) /\ wpair(s, t, p) := by { split; { split; { exact hs }; { exact ht } }; { exact hp } };
+      have h2 : exists t, (wsing(a, s) /\ wpair(a, b, t)) /\ wpair(s, t, p) := by { apply ex_intro(t, _); exact h1 };
+      have h3 : exists s, exists t, (wsing(a, s) /\ wpair(a, b, t)) /\ wpair(s, t, p) := by { apply ex_intro(s, _); exact h2 };
+      exact h3;
+    };
+
+  theorem opair_mk (a b: set): ex_opair(a, b) :=
+    by {
+      have hs : ex_sing(a) := sing_mk(a);
+      cases hs with s hss;
+      have ht : ex_pair(a, b) := pair_mk(a, b);
+      cases ht with t htt;
+      have hp : ex_pair(s, t) := pair_mk(s, t);
+      cases hp with p hpp;
+      use p;
+      apply opair_intro(s, t, a, b, p);
+      { exact hss };
+      { exact htt };
+      { exact hpp };
+    };
+
+  def is_union_of (a u: set) {.y .z: set}: wff :=
+    forall y, (y in u) <-> exists z, (y in z) /\ (z in a);
+
+  def ex_union_of (a: set) {.u: set}: wff := exists u, is_union_of(a, u);
+
+  theorem union_mk (a: set): ex_union_of(a) :=
+    fresh u y z;
+    conv(ex_union_of(a), ax_un(u, y, z, a));
+
+  def has_mem_in_mem (y a: set) {.z: set}: wff := exists z, (y in z) /\ (z in a);
+
+  theorem union_elim_bv {y: set} (a u: set): is_union_of(a, u) -> ((y in u) <-> has_mem_in_mem(y, a)) :=
+    conv(is_union_of(a, u) -> ((y in u) <-> has_mem_in_mem(y, a)), sp(y, (y in u) <-> has_mem_in_mem(y, a)));
+
+  theorem union_iff (x a u: set): is_union_of(a, u) -> ((x in u) <-> has_mem_in_mem(x, a)) :=
+    fresh y;
+    let step : (y = x) -> is_union_of(a, u) -> ((x in u) <-> has_mem_in_mem(x, a)) :=
+      by {
+        intro hyx hu;
+        have hbi : (y in u) <-> has_mem_in_mem(y, a) := by { apply union_elim_bv(y, a, u); exact hu };
+        cases hbi with f b;
+        split;
+        { intro hxu; rw [<- hyx] at hxu; have hm : has_mem_in_mem(y, a) := by { apply f; exact hxu }; cases hm with z hz; cases hz with hyz hza; use z; split; { rw [<- hyx]; exact hyz }; { exact hza } };
+        { intro hm; rw [<- hyx]; apply b; cases hm with z hz; cases hz with hxz hza; use z; split; { rw [hyx]; exact hxz }; { exact hza } };
+      };
+    ax_mp(; ax_6(y, x), ex_elim(y, _, _; step));
+
+  theorem succ_mk (a: set): ex_succ(a) :=
+    by {
+      have hsg : ex_sing(a) := sing_mk(a);
+      cases hsg with sa hsa;
+      have hpr : ex_pair(a, sa) := pair_mk(a, sa);
+      cases hpr with p hp;
+      have hun : ex_union_of(p) := union_mk(p);
+      cases hun with s hs;
+      use s;
+      intro x;
+      have hu : (x in s) <-> has_mem_in_mem(x, p) := by { apply union_iff(x, p, s); exact hs };
+      rw [hu];
+      split;
+      { intro hm;
+        cases hm with z hz;
+        cases hz with hxz hzp;
+        have hzb : (z in p) <-> (z = a \/ z = sa) := by { apply pair_iff(z, a, sa, p); exact hp };
+        rw [hzb] at hzp;
+        cases hzp with hza hzsa;
+        { left; rw [<- hza]; exact hxz };
+        { right; rw [hzsa] at hxz; have hxb : (x in sa) <-> x = a := by { apply sing_iff(x, a, sa); exact hsa }; rw [hxb] at hxz; exact hxz };
+      };
+      { intro ho;
+        cases ho with hxa hxe;
+        { use a; split; { exact hxa }; { have hab : (a in p) <-> (a = a \/ a = sa) := by { apply pair_iff(a, a, sa, p); exact hp }; rw [hab]; left; refl } };
+        { use sa; split; { have hxb : (x in sa) <-> x = a := by { apply sing_iff(x, a, sa); exact hsa }; rw [hxb]; exact hxe }; { have hsb : (sa in p) <-> (sa = a \/ sa = sa) := by { apply pair_iff(sa, a, sa, p); exact hp }; rw [hsb]; right; refl } };
+      };
+    };
+
+  theorem powerset_mk (a: set): ex_powerset(a) :=
+    fresh p y z;
+    conv(ex_powerset(a), ax_pow(p, y, z, a));
+
+  -- Von Neumann natural closure (`is_nat`)
+  theorem nat_zero (z: set): is_zero(z) -> is_nat(z) :=
+    by {
+      intro hz u hu;
+      rw [winductive_unpack(u)] at hu;
+      cases hu with he hsc;
+      cases he with e he2;
+      cases he2 with heu hez;
+      have eq_ez : e = z := by { apply zero_unique(e, z); { exact hez }; { exact hz } };
+      rw [<- eq_ez];
+      exact heu;
+    };
+
+  theorem nat_succ (n s: set): is_nat(n) -> wsucc(n, s) -> is_nat(s) :=
+    by {
+      intro hn hns u hu;
+      have hnu : n in u := by { apply nat_elim(n, u); { exact hn }; { exact hu } };
+      rw [winductive_unpack(u)] at hu;
+      cases hu with he hsc;
+      have hs : has_succ_elem(u, n) := by { apply succ_closed_elim(n, u); { exact hsc }; { exact hnu } };
+      cases hs with z hz;
+      cases hz with hzu hnz;
+      have eq_zs : z = s := by { apply succ_unique(n, z, s); { exact hnz }; { exact hns } };
+      rw [<- eq_zs];
+      exact hzu;
+    };
+
+  -- Conservative `def_unique` #1: empty set (proves `exists! e, is_empty_set(e)` in BST!)
+  def_unique is_empty_set (e: set) {.z: set}: wff := forall z, ~(z in e) by {
+    have he : ex_empty := empty_exists;
+    cases he with e0 he0;
+    use e0;
+    intro x;
+    split;
+    { intro hx; apply zero_unique(x, e0); { exact hx }; { exact he0 } };
+    { intro hxe; have hz : is_zero(x) := by { apply eq_zero_imp(e0, x); { apply eqcom(x, e0); exact hxe }; { exact he0 } }; exact hz };
+  };
+
+}
+
+budget [Z] {
+
+  def ex_inductive {.w: set}: wff := exists w, winductive(w);
+
+  theorem inductive_exists: ex_inductive :=
+    fresh w;
+    conv(ex_inductive, ax_inf(w));
+
+  def is_omega_sep (w w0: set) {.n: set}: wff :=
+    forall n, (n in w) <-> ((n in w0) /\ is_nat(n));
+
+  def ex_omega_sep (w0: set) {.w: set}: wff := exists w, is_omega_sep(w, w0);
+
+  theorem omega_sep_mk (w0: set): ex_omega_sep(w0) :=
+    fresh w n;
+    conv(ex_omega_sep(w0), ax_sep(w, n, w0, is_nat(n)));
+
+  theorem omega_sep_bv {n: set} (w w0: set): is_omega_sep(w, w0) -> ((n in w) <-> ((n in w0) /\ is_nat(n))) :=
+    conv(is_omega_sep(w, w0) -> ((n in w) <-> ((n in w0) /\ is_nat(n))), sp(n, (n in w) <-> ((n in w0) /\ is_nat(n))));
+
+  -- Existence of `ω` (`ℕ`) in Zermelo set theory (`ax_inf + ax_sep`, 0 Reg/Rep/AC!)
+  theorem omega_mk: ex_omega :=
+    by {
+      have hi : ex_inductive := inductive_exists;
+      cases hi with w0 hw0;
+      have hs : ex_omega_sep(w0) := omega_sep_mk(w0);
+      cases hs with w hw;
+      use w;
+      intro n;
+      have hbi : (n in w) <-> ((n in w0) /\ is_nat(n)) := by { apply omega_sep_bv(n, w, w0); exact hw };
+      rw [hbi];
+      split;
+      { intro ha; cases ha with h1 h2; exact h2 };
+      { intro hn; split; { apply nat_elim(n, w0); { exact hn }; { exact hw0 } }; { exact hn } };
+    };
+
+  -- Conservative `def_unique` #2: `ω` (`ℕ`) (proves `exists! w, is_omega_set(w)` in Z!)
+  def_unique is_omega_set (w: set) {.n: set}: wff := forall n, (n in w) <-> is_nat(n) by {
+    have hw : ex_omega := omega_mk;
+    cases hw with w0 hw0;
+    use w0;
+    intro x;
+    split;
+    { intro hx; apply omega_unique(x, w0); { exact hx }; { exact hw0 } };
+    { intro hxw; have ho : is_omega(x) := by { apply eq_omega(w0, x); { apply eqcom(x, w0); exact hxw }; { exact hw0 } }; exact ho };
+  };
+
+  -- `ω` itself is inductive
+  theorem omega_inductive (w: set): is_omega(w) -> winductive(w) :=
+    by {
+      intro hw;
+      rw [winductive_unpack(w)];
+      split;
+      { have he : ex_empty := empty_exists;
+        cases he with z hz;
+        use z;
+        split;
+        { have hb : (z in w) <-> is_nat(z) := by { apply omega_iff(z, w); exact hw }; rw [hb]; apply nat_zero(z); exact hz };
+        { exact hz };
+      };
+      { intro k hk;
+        have hkb : (k in w) <-> is_nat(k) := by { apply omega_iff(k, w); exact hw };
+        rw [hkb] at hk;
+        have hs : ex_succ(k) := succ_mk(k);
+        cases hs with s hks;
+        use s;
+        split;
+        { have hsb : (s in w) <-> is_nat(s) := by { apply omega_iff(s, w); exact hw }; rw [hsb]; apply nat_succ(k, s); { exact hk }; { exact hks } };
+        { exact hks };
+      };
+    };
+
+  -- Genuine set-theoretic Peano / von Neumann Induction (used by `induction` tactic!)
+  theorem nat_ind_set (n u: set): is_nat(n) -> has_empty_elem(u) -> succ_closed(u) -> (n in u) :=
+    by {
+      intro hn he hsc;
+      apply nat_elim(n, u);
+      { exact hn };
+      { rw [winductive_unpack(u)]; split; { exact he }; { exact hsc } };
+    };
+
+  -- Register `Nat` soft type, constructors, and default `induction` rule!
+  soft_type Nat := is_nat;
+  soft_type Zero := is_zero;
+  cluster sub Zero <: Nat by nat_zero;
+  cluster term by nat_succ;
+  induction_rule nat_ind_set;
+
+  -- Theorem 1 by `induction`: every natural number is either `0` or a successor `k + 1`!
+  def has_nat_pred (n: set) {.k: set}: wff := exists k, is_nat(k) /\ wsucc(k, n);
+  def is_pos_nat (n: set): wff := is_nat(n) /\ has_nat_pred(n);
+  def is_zero_or_succ (n: set): wff := is_zero(n) \/ is_pos_nat(n);
+  def is_zos_set (u w: set) {.n: set}: wff := forall n, (n in u) <-> ((n in w) /\ is_zero_or_succ(n));
+  def ex_zos_set (w: set) {.u: set}: wff := exists u, is_zos_set(u, w);
+
+  theorem zos_set_mk (w: set): ex_zos_set(w) :=
+    fresh u n;
+    conv(ex_zos_set(w), ax_sep(u, n, w, is_zero_or_succ(n)));
+
+  theorem zos_set_bv {n: set} (u w: set): is_zos_set(u, w) -> ((n in u) <-> ((n in w) /\ is_zero_or_succ(n))) :=
+    conv(is_zos_set(u, w) -> ((n in u) <-> ((n in w) /\ is_zero_or_succ(n))), sp(n, (n in u) <-> ((n in w) /\ is_zero_or_succ(n))));
+
+  theorem eq_pos_nat (a b: set): a = b -> is_pos_nat(a) -> is_pos_nat(b) :=
+    by {
+      intro hab ha;
+      cases ha with han hex;
+      split;
+      { apply eq_nat(a, b); { exact hab }; { exact han } };
+      { cases hex with k hk; cases hk with hkn hks; use k; split; { exact hkn }; { apply eq_succ_imp(k, a, b); { exact hab }; { exact hks } } };
+    };
+
+  theorem eq_zos (a b: set): a = b -> is_zero_or_succ(a) -> is_zero_or_succ(b) :=
+    by {
+      intro hab ha;
+      cases ha with hz hp;
+      { left; apply eq_zero_imp(a, b); { exact hab }; { exact hz } };
+      { right; apply eq_pos_nat(a, b); { exact hab }; { exact hp } };
+    };
+
+  theorem zos_set_iff (x u w: set): is_zos_set(u, w) -> ((x in u) <-> ((x in w) /\ is_zero_or_succ(x))) :=
+    fresh n;
+    let step : (n = x) -> is_zos_set(u, w) -> ((x in u) <-> ((x in w) /\ is_zero_or_succ(x))) :=
+      by {
+        intro hnx hu;
+        have hb : (n in u) <-> ((n in w) /\ is_zero_or_succ(n)) := by { apply zos_set_bv(n, u, w); exact hu };
+        cases hb with f b;
+        split;
+        { intro hxu; rw [<- hnx] at hxu; have ha : (n in w) /\ is_zero_or_succ(n) := by { apply f; exact hxu }; cases ha with hnw hnz; split; { rw [<- hnx]; exact hnw }; { apply eq_zos(n, x); { exact hnx }; { exact hnz } } };
+        { intro ha; cases ha with hxw hxz; rw [<- hnx]; apply b; split; { rw [hnx]; exact hxw }; { apply eq_zos(x, n); { apply eqcom(n, x); exact hnx }; { exact hxz } } };
+      };
+    ax_mp(; ax_6(n, x), ex_elim(n, _, _; step));
+
+  theorem nat_zero_or_succ (n: set): is_nat(n) -> is_zero_or_succ(n) :=
+    by {
+      intro _st_n;
+      have hw : ex_omega := omega_mk;
+      cases hw with w hwk;
+      have hu : ex_zos_set(w) := zos_set_mk(w);
+      cases hu with u huk;
+      have hnu : n in u := by {
+        induction _st_n;
+        { have he : ex_empty := empty_exists;
+          cases he with z hz;
+          use z;
+          split;
+          { have hb : (z in u) <-> ((z in w) /\ is_zero_or_succ(z)) := by { apply zos_set_iff(z, u, w); exact huk };
+            rw [hb];
+            split;
+            { have hwb : (z in w) <-> is_nat(z) := by { apply omega_iff(z, w); exact hwk }; rw [hwb]; soft_type };
+            { left; exact hz };
+          };
+          { exact hz };
+        };
+        { intro k hku;
+          have hkb : (k in u) <-> ((k in w) /\ is_zero_or_succ(k)) := by { apply zos_set_iff(k, u, w); exact huk };
+          rw [hkb] at hku;
+          cases hku with hkw hun1;
+          have hkn : is_nat(k) := by { have hwb : (k in w) <-> is_nat(k) := by { apply omega_iff(k, w); exact hwk }; rw [hwb] at hkw; exact hkw };
+          have hs : ex_succ(k) := succ_mk(k);
+          cases hs with s hks;
+          use s;
+          split;
+          { have hsb : (s in u) <-> ((s in w) /\ is_zero_or_succ(s)) := by { apply zos_set_iff(s, u, w); exact huk };
+            rw [hsb];
+            split;
+            { have hwb : (s in w) <-> is_nat(s) := by { apply omega_iff(s, w); exact hwk }; rw [hwb]; soft_type };
+            { right; split; { soft_type }; { use k; split; { exact hkn }; { exact hks } } };
+          };
+          { exact hks };
+        };
+      };
+      have hnb : (n in u) <-> ((n in w) /\ is_zero_or_succ(n)) := by { apply zos_set_iff(n, u, w); exact huk };
+      rw [hnb] at hnu;
+      cases hnu with hun2 hres;
+      exact hres;
+    };
+
+  -- Theorem 2 by `induction`: every natural `n` is transitive (`y ∈ n → y ⊆ n`)
+  def is_trans_set (n: set) {.y: set}: wff := forall y, (y in n) -> wsub(y, n);
+  def is_nt_sep (u w: set) {.n: set}: wff := forall n, (n in u) <-> ((n in w) /\ is_trans_set(n));
+  def ex_nt_sep (w: set) {.u: set}: wff := exists u, is_nt_sep(u, w);
+
+  theorem nt_sep_mk (w: set): ex_nt_sep(w) :=
+    fresh u n;
+    conv(ex_nt_sep(w), ax_sep(u, n, w, is_trans_set(n)));
+
+  theorem nt_sep_bv {n: set} (u w: set): is_nt_sep(u, w) -> ((n in u) <-> ((n in w) /\ is_trans_set(n))) :=
+    conv(is_nt_sep(u, w) -> ((n in u) <-> ((n in w) /\ is_trans_set(n))), sp(n, (n in u) <-> ((n in w) /\ is_trans_set(n))));
+
+  theorem trans_elim_bv {y: set} (n: set): is_trans_set(n) -> (y in n) -> wsub(y, n) :=
+    conv(is_trans_set(n) -> (y in n) -> wsub(y, n), sp(y, (y in n) -> wsub(y, n)));
+
+  theorem eq_trans_set (a b: set): a = b -> is_trans_set(a) -> is_trans_set(b) :=
+    by {
+      intro hab ha y hyb z hzy;
+      rw [<- hab] at hyb;
+      have hsub : wsub(y, a) := by { apply trans_elim_bv(y, a); { exact ha }; { exact hyb } };
+      rw [<- hab];
+      apply wsub_elim(z, y, a);
+      { exact hsub };
+      { exact hzy };
+    };
+
+  theorem nt_sep_iff (x u w: set): is_nt_sep(u, w) -> ((x in u) <-> ((x in w) /\ is_trans_set(x))) :=
+    fresh n;
+    let step : (n = x) -> is_nt_sep(u, w) -> ((x in u) <-> ((x in w) /\ is_trans_set(x))) :=
+      by {
+        intro hnx hu;
+        have hb : (n in u) <-> ((n in w) /\ is_trans_set(n)) := by { apply nt_sep_bv(n, u, w); exact hu };
+        cases hb with f b;
+        split;
+        { intro hxu; rw [<- hnx] at hxu; have ha : (n in w) /\ is_trans_set(n) := by { apply f; exact hxu }; cases ha with hnw hnt; split; { rw [<- hnx]; exact hnw }; { apply eq_trans_set(n, x); { exact hnx }; { exact hnt } } };
+        { intro ha; cases ha with hxw hxt; rw [<- hnx]; apply b; split; { rw [hnx]; exact hxw }; { apply eq_trans_set(x, n); { apply eqcom(n, x); exact hnx }; { exact hxt } } };
+      };
+    ax_mp(; ax_6(n, x), ex_elim(n, _, _; step));
+
+  theorem nat_transitive (n: set): is_nat(n) -> is_trans_set(n) :=
+    by {
+      intro _st_n;
+      have hw : ex_omega := omega_mk;
+      cases hw with w hwk;
+      have hu : ex_nt_sep(w) := nt_sep_mk(w);
+      cases hu with u huk;
+      have hnu : n in u := by {
+        induction _st_n;
+        { have he : ex_empty := empty_exists;
+          cases he with z hz;
+          use z;
+          split;
+          { have hb : (z in u) <-> ((z in w) /\ is_trans_set(z)) := by { apply nt_sep_iff(z, u, w); exact huk };
+            rw [hb];
+            split;
+            { have hwb : (z in w) <-> is_nat(z) := by { apply omega_iff(z, w); exact hwk }; rw [hwb]; soft_type };
+            { intro y hyz; have hnz : ~(y in z) := by { apply zero_elim(y, z); exact hz }; contradiction };
+          };
+          { exact hz };
+        };
+        { intro k hku;
+          have hkb : (k in u) <-> ((k in w) /\ is_trans_set(k)) := by { apply nt_sep_iff(k, u, w); exact huk };
+          rw [hkb] at hku;
+          cases hku with hkw hkt;
+          have hkn : is_nat(k) := by { have hwb : (k in w) <-> is_nat(k) := by { apply omega_iff(k, w); exact hwk }; rw [hwb] at hkw; exact hkw };
+          have hs : ex_succ(k) := succ_mk(k);
+          cases hs with s hks;
+          use s;
+          split;
+          { have hsb : (s in u) <-> ((s in w) /\ is_trans_set(s)) := by { apply nt_sep_iff(s, u, w); exact huk };
+            rw [hsb];
+            split;
+            { have hwb : (s in w) <-> is_nat(s) := by { apply omega_iff(s, w); exact hwk }; rw [hwb]; soft_type };
+            { intro y hys z hzy;
+              have hyb : (y in s) <-> (y in k \/ y = k) := by { apply succ_iff(y, k, s); exact hks };
+              rw [hyb] at hys;
+              have hzb : (z in s) <-> (z in k \/ z = k) := by { apply succ_iff(z, k, s); exact hks };
+              rw [hzb];
+              left;
+              cases hys with hyk hyek;
+              { have hsub : wsub(y, k) := by { apply trans_elim_bv(y, k); { exact hkt }; { exact hyk } }; apply wsub_elim(z, y, k); { exact hsub }; { exact hzy } };
+              { rw [hyek] at hzy; exact hzy };
+            };
+          };
+          { exact hks };
+        };
+      };
+      have hnb : (n in u) <-> ((n in w) /\ is_trans_set(n)) := by { apply nt_sep_iff(n, u, w); exact huk };
+      rw [hnb] at hnu;
+      cases hnu with hun2 hres;
+      exact hres;
+    };
+
+  -- Clean lemma: `n ∈ k` for `n, k : Nat` implies `n : Nat` (every element of a natural is a natural!)
+  def all_elems_nat (n: set) {.y: set}: wff := forall y, (y in n) -> is_nat(y);
+  def is_aen_sep (u w: set) {.n: set}: wff := forall n, (n in u) <-> ((n in w) /\ all_elems_nat(n));
+  def ex_aen_sep (w: set) {.u: set}: wff := exists u, is_aen_sep(u, w);
+
+  theorem aen_sep_mk (w: set): ex_aen_sep(w) :=
+    fresh u n;
+    conv(ex_aen_sep(w), ax_sep(u, n, w, all_elems_nat(n)));
+
+  theorem aen_sep_bv {n: set} (u w: set): is_aen_sep(u, w) -> ((n in u) <-> ((n in w) /\ all_elems_nat(n))) :=
+    conv(is_aen_sep(u, w) -> ((n in u) <-> ((n in w) /\ all_elems_nat(n))), sp(n, (n in u) <-> ((n in w) /\ all_elems_nat(n))));
+
+  theorem aen_elim_bv {y: set} (n: set): all_elems_nat(n) -> (y in n) -> is_nat(y) :=
+    conv(all_elems_nat(n) -> (y in n) -> is_nat(y), sp(y, (y in n) -> is_nat(y)));
+
+  theorem eq_aen (a b: set): a = b -> all_elems_nat(a) -> all_elems_nat(b) :=
+    by { intro hab ha y hyb; rw [<- hab] at hyb; apply aen_elim_bv(y, a); { exact ha }; { exact hyb } };
+
+  theorem aen_sep_iff (x u w: set): is_aen_sep(u, w) -> ((x in u) <-> ((x in w) /\ all_elems_nat(x))) :=
+    fresh n;
+    let step : (n = x) -> is_aen_sep(u, w) -> ((x in u) <-> ((x in w) /\ all_elems_nat(x))) :=
+      by {
+        intro hnx hu;
+        have hb : (n in u) <-> ((n in w) /\ all_elems_nat(n)) := by { apply aen_sep_bv(n, u, w); exact hu };
+        cases hb with f b;
+        split;
+        { intro hxu; rw [<- hnx] at hxu; have ha : (n in w) /\ all_elems_nat(n) := by { apply f; exact hxu }; cases ha with hnw hnt; split; { rw [<- hnx]; exact hnw }; { apply eq_aen(n, x); { exact hnx }; { exact hnt } } };
+        { intro ha; cases ha with hxw hxt; rw [<- hnx]; apply b; split; { rw [hnx]; exact hxw }; { apply eq_aen(x, n); { apply eqcom(n, x); exact hnx }; { exact hxt } } };
+      };
+    ax_mp(; ax_6(n, x), ex_elim(n, _, _; step));
+
+  theorem nat_elem_is_nat (n: set): is_nat(n) -> all_elems_nat(n) :=
+    by {
+      intro _st_n;
+      have hw : ex_omega := omega_mk;
+      cases hw with w hwk;
+      have hu : ex_aen_sep(w) := aen_sep_mk(w);
+      cases hu with u huk;
+      have hnu : n in u := by {
+        induction _st_n;
+        { have he : ex_empty := empty_exists;
+          cases he with z hz;
+          use z;
+          split;
+          { have hb : (z in u) <-> ((z in w) /\ all_elems_nat(z)) := by { apply aen_sep_iff(z, u, w); exact huk };
+            rw [hb];
+            split;
+            { have hwb : (z in w) <-> is_nat(z) := by { apply omega_iff(z, w); exact hwk }; rw [hwb]; soft_type };
+            { intro y hyz; have hnz : ~(y in z) := by { apply zero_elim(y, z); exact hz }; contradiction };
+          };
+          { exact hz };
+        };
+        { intro k hku;
+          have hkb : (k in u) <-> ((k in w) /\ all_elems_nat(k)) := by { apply aen_sep_iff(k, u, w); exact huk };
+          rw [hkb] at hku;
+          cases hku with hkw hka;
+          have hkn : is_nat(k) := by { have hwb : (k in w) <-> is_nat(k) := by { apply omega_iff(k, w); exact hwk }; rw [hwb] at hkw; exact hkw };
+          have hs : ex_succ(k) := succ_mk(k);
+          cases hs with s hks;
+          use s;
+          split;
+          { have hsb : (s in u) <-> ((s in w) /\ all_elems_nat(s)) := by { apply aen_sep_iff(s, u, w); exact huk };
+            rw [hsb];
+            split;
+            { have hwb : (s in w) <-> is_nat(s) := by { apply omega_iff(s, w); exact hwk }; rw [hwb]; soft_type };
+            { intro y hys;
+              have hyb : (y in s) <-> (y in k \/ y = k) := by { apply succ_iff(y, k, s); exact hks };
+              rw [hyb] at hys;
+              cases hys with hyk hyek;
+              { apply aen_elim_bv(y, k); { exact hka }; { exact hyk } };
+              { apply eq_nat(k, y); { apply eqcom(y, k); exact hyek }; { exact hkn } };
+            };
+          };
+          { exact hks };
+        };
+      };
+      have hnb : (n in u) <-> ((n in w) /\ all_elems_nat(n)) := by { apply aen_sep_iff(n, u, w); exact huk };
+      rw [hnb] at hnu;
+      cases hnu with hun3 hres;
+      exact hres;
+    };
+
+}
+
+assert_budget wsub_refl     <= [FOL];
+assert_budget wsub_antisym  <= [ax_ext];
+assert_budget is_empty_set_eu <= [ax_ext, ax_emp];
+assert_budget omega_mk      <= [ax_sep, ax_inf];
+assert_budget is_omega_set_eu <= [ax_ext, ax_sep, ax_inf];
+assert_budget nat_zero_or_succ <= [Z];
+assert_budget nat_transitive <= [Z];
+

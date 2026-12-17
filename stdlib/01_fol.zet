@@ -1,0 +1,276 @@
+-- =============================================================================
+-- Zet Standard Library 01: Classical Propositional & First-Order Logic (FOL)
+-- =============================================================================
+-- Strictly verified inside `budget [FOL]` (zero set-theoretic axioms).
+-- Dual-Oracle verified by `tools/mm0-c` + `tools/audit_mmb_axioms.py`.
+
+budget [FOL] {
+
+  -- ---------------------------------------------------------------------------
+  -- 1. Propositional Implication & Deduction Combinators
+  -- ---------------------------------------------------------------------------
+
+  theorem id (ph: wff): ph -> ph :=
+    ax_mp(; ax_1(ph, ph), ax_mp(; ax_1(ph, ph -> ph), ax_2(ph, ph -> ph, ph)));
+
+  theorem a1i (ph ps: wff) (h: ph): ps -> ph :=
+    ax_mp(; h, ax_1(ph, ps));
+
+  theorem a2i (ph ps ch: wff) (h: ph -> ps -> ch): (ph -> ps) -> (ph -> ch) :=
+    ax_mp(; h, ax_2(ph, ps, ch));
+
+  theorem mpd (ph ps ch: wff) (h1: ph -> ps) (h2: ph -> ps -> ch): ph -> ch :=
+    ax_mp(; h1, a2i(; h2));
+
+  theorem syl (ph ps ch: wff) (h1: ph -> ps) (h2: ps -> ch): ph -> ch :=
+    mpd(; h1, a1i(ps -> ch, ph; h2));
+
+  theorem com12 (ph ps ch: wff) (h: ph -> ps -> ch): ps -> ph -> ch :=
+    syl(; ax_1(ps, ph), a2i(; h));
+
+  theorem mpcom (ph ps: wff): ph -> (ph -> ps) -> ps :=
+    com12(; id(ph -> ps));
+
+  theorem a1d (ph ps ch: wff) (h: ph -> ps): ph -> ch -> ps :=
+    syl(; h, ax_1(ps, ch));
+
+  theorem a2d (ph ps ch th: wff) (h: ph -> ps -> ch -> th): ph -> (ps -> ch) -> (ps -> th) :=
+    syl(; h, ax_2(ps, ch, th));
+
+  theorem imim2 (ph ps ch: wff): (ph -> ps) -> (ch -> ph) -> (ch -> ps) :=
+    syl(; ax_1(ph -> ps, ch), ax_2(ch, ph, ps));
+
+  theorem imim2i (ph ps ch: wff) (h: ph -> ps): (ch -> ph) -> (ch -> ps) :=
+    ax_mp(; h, imim2(ph, ps, ch));
+
+  theorem imim2d (ph ps ch th: wff) (h: ph -> ps -> ch): ph -> (th -> ps) -> (th -> ch) :=
+    syl(; h, imim2(ps, ch, th));
+
+  theorem imim1 (ph ps ch: wff): (ph -> ps) -> (ps -> ch) -> (ph -> ch) :=
+    com12(; imim2(ps, ch, ph));
+
+  theorem imim1i (ph ps ch: wff) (h: ph -> ps): (ps -> ch) -> (ph -> ch) :=
+    ax_mp(; h, imim1(ph, ps, ch));
+
+  theorem syld (ph ps ch th: wff) (h1: ph -> ps -> ch) (h2: ph -> ch -> th): ph -> ps -> th :=
+    mpd(; h1, imim2d(ph, ch, th, ps; h2));
+
+  theorem syl5 (ph ps ch th: wff) (h1: ph -> ps) (h2: ch -> ps -> th): ch -> ph -> th :=
+    syl(; h2, imim1i(ph, ps, th; h1));
+
+  theorem syl6 (ph ps ch th: wff) (h1: ph -> ps -> ch) (h2: ch -> th): ph -> ps -> th :=
+    syl(; h1, imim2i(ch, th, ps; h2));
+
+  theorem mpdd (ph ps ch th: wff) (h1: ph -> ps -> ch) (h2: ph -> ps -> ch -> th): ph -> ps -> th :=
+    mpd(; h1, a2d(; h2));
+
+  theorem pm2_43 (ph ps: wff): (ph -> ph -> ps) -> (ph -> ps) :=
+    ax_mp(; id(ph), com12(; ax_2(ph, ph, ps)));
+
+  theorem pm2_43i (ph ps: wff) (h: ph -> ph -> ps): ph -> ps :=
+    ax_mp(; h, pm2_43(ph, ps));
+
+  theorem pm2_43d (ph ps ch: wff) (h: ph -> ps -> ps -> ch): ph -> ps -> ch :=
+    syl(; h, pm2_43(ps, ch));
+
+  theorem com23 (ph ps ch th: wff) (h: ph -> ps -> ch -> th): ph -> ch -> ps -> th :=
+    syl5(ch, ps -> ch, ph, ps -> th; ax_1(ch, ps), a2d(; h));
+
+  -- ---------------------------------------------------------------------------
+  -- 2. Negation & Classical Contraposition
+  -- ---------------------------------------------------------------------------
+
+  theorem pm2_21 (ph ps: wff): ~ph -> (ph -> ps) :=
+    syl(; ax_1(~ph, ~ps), ax_3(ps, ph));
+
+  theorem pm2_21i (ph ps: wff) (h: ~ph): ph -> ps :=
+    ax_mp(; h, pm2_21(ph, ps));
+
+  theorem pm2_21d (ph ps ch: wff) (h: ph -> ~ps): ph -> ps -> ch :=
+    syl(; h, pm2_21(ps, ch));
+
+  theorem pm2_24 (ph ps: wff): ph -> (~ph -> ps) :=
+    com12(; pm2_21(ph, ps));
+
+  theorem pm2_24i (ph ps: wff) (h: ph): ~ph -> ps :=
+    ax_mp(; h, pm2_24(ph, ps));
+
+  theorem pm2_24d (ph ps ch: wff) (h: ph -> ps): ph -> ~ps -> ch :=
+    syl(; h, pm2_24(ps, ch));
+
+  theorem pm2_18 (ph: wff): (~ph -> ph) -> ph :=
+    pm2_43i(; syl(; a2i(; pm2_21(ph, ~(~ph -> ph))), ax_3(ph, ~ph -> ph)));
+
+  theorem pm2_18d (ph ps: wff) (h: ph -> ~ps -> ps): ph -> ps :=
+    syl(; h, pm2_18(ps));
+
+  theorem notnotr (ph: wff): ~~ph -> ph :=
+    syl(; pm2_21(~ph, ph), pm2_18(ph));
+
+  theorem con4 (ph ps: wff): (~ph -> ~ps) -> (ps -> ph) :=
+    ax_3(ph, ps);
+
+  theorem con4i (ph ps: wff) (h: ~ph -> ~ps): ps -> ph :=
+    ax_mp(; h, ax_3(ph, ps));
+
+  theorem con4d (ph ps ch: wff) (h: ph -> ~ps -> ~ch): ph -> ch -> ps :=
+    syl(; h, ax_3(ps, ch));
+
+  theorem pm2_01 (ph: wff): (ph -> ~ph) -> ~ph :=
+    syl(; imim1i(~~ph, ph, ~ph; notnotr(ph)), pm2_18(~ph));
+
+  theorem pm2_01i (ph: wff) (h: ph -> ~ph): ~ph :=
+    ax_mp(; h, pm2_01(ph));
+
+  theorem pm2_01d (ph ps: wff) (h: ph -> ps -> ~ps): ph -> ~ps :=
+    syl(; h, pm2_01(ps));
+
+  theorem notnot (ph: wff): ph -> ~~ph :=
+    con4i(; notnotr(~ph));
+
+  theorem con2 (ph ps: wff): (ph -> ~ps) -> (ps -> ~ph) :=
+    syl(; imim1i(~~ph, ph, ~ps; notnotr(ph)), con4(~ph, ps));
+
+  theorem con2i (ph ps: wff) (h: ph -> ~ps): ps -> ~ph :=
+    ax_mp(; h, con2(ph, ps));
+
+  theorem con2d (ph ps ch: wff) (h: ph -> ps -> ~ch): ph -> ch -> ~ps :=
+    syl(; h, con2(ps, ch));
+
+  theorem con1 (ph ps: wff): (~ph -> ps) -> (~ps -> ph) :=
+    syl(; imim2i(ps, ~~ps, ~ph; notnot(ps)), con4(ph, ~ps));
+
+  theorem con1i (ph ps: wff) (h: ~ph -> ps): ~ps -> ph :=
+    ax_mp(; h, con1(ph, ps));
+
+  theorem con1d (ph ps ch: wff) (h: ph -> ~ps -> ch): ph -> ~ch -> ps :=
+    syl(; h, con1(ps, ch));
+
+  theorem con3 (ph ps: wff): (ph -> ps) -> (~ps -> ~ph) :=
+    syl(; imim1i(~~ph, ph, ps; notnotr(ph)), con1(~ph, ps));
+
+  theorem con3i (ph ps: wff) (h: ph -> ps): ~ps -> ~ph :=
+    ax_mp(; h, con3(ph, ps));
+
+  theorem con3d (ph ps ch: wff) (h: ph -> ps -> ch): ph -> ~ch -> ~ps :=
+    syl(; h, con3(ps, ch));
+
+  theorem pm2_65d (ph ps ch: wff) (h1: ph -> ps -> ch) (h2: ph -> ps -> ~ch): ph -> ~ps :=
+    pm2_01d(; mpdd(; h2, syl6(; h1, pm2_24(ch, ~ps))));
+
+  theorem mt2 (ph ps: wff) (h1: ps) (h2: ph -> ~ps): ~ph :=
+    ax_mp(; h1, con2i(; h2));
+
+  theorem mt2d (ph ps ch: wff) (h1: ph -> ch) (h2: ph -> ps -> ~ch): ph -> ~ps :=
+    mpd(; h1, con2d(; h2));
+
+  theorem mtd (ph ps ch: wff) (h1: ph -> ~ch) (h2: ph -> ps -> ch): ph -> ~ps :=
+    mpd(; h1, con3d(; h2));
+
+  -- ---------------------------------------------------------------------------
+  -- 3. Conjunction (/\) & Biconditional (<->)
+  -- ---------------------------------------------------------------------------
+
+  theorem an_i (ph ps: wff): ph -> ps -> (ph /\ ps) :=
+    conv(ph -> ps -> (ph /\ ps), con2d(; mpcom(ph, ~ps)));
+
+  theorem an_id (ph ps ch: wff) (h1: ph -> ps) (h2: ph -> ch): ph -> (ps /\ ch) :=
+    mpd(; h2, syl(; h1, an_i(ps, ch)));
+
+  theorem an_l (ph ps: wff): (ph /\ ps) -> ph :=
+    conv((ph /\ ps) -> ph, con1i(; pm2_21(ph, ~ps)));
+
+  theorem an_r (ph ps: wff): (ph /\ ps) -> ps :=
+    conv((ph /\ ps) -> ps, con1i(; ax_1(~ps, ph)));
+
+  theorem an_ld (ph ps ch: wff) (h: ph -> (ps /\ ch)): ph -> ps :=
+    syl(; h, an_l(ps, ch));
+
+  theorem an_rd (ph ps ch: wff) (h: ph -> (ps /\ ch)): ph -> ch :=
+    syl(; h, an_r(ps, ch));
+
+  theorem imp (ph ps ch: wff) (h: ph -> ps -> ch): (ph /\ ps) -> ch :=
+    mpd(; an_r(ph, ps), syl(; an_l(ph, ps), h));
+
+  theorem exp (ph ps ch: wff) (h: (ph /\ ps) -> ch): ph -> ps -> ch :=
+    syl6(; an_i(ph, ps), h);
+
+  theorem an_id_imp (ph ps ch th: wff) (h: (ph /\ ps) -> ch) (h2: ph -> ps -> ch -> th): (ph /\ ps) -> th :=
+    mpd(; h, imp(; h2));
+
+  theorem bi_i (ph ps: wff): (ph -> ps) -> (ps -> ph) -> (ph <-> ps) :=
+    conv((ph -> ps) -> (ps -> ph) -> (ph <-> ps), an_i(ph -> ps, ps -> ph));
+
+  theorem bi_l (ph ps: wff): (ph <-> ps) -> (ph -> ps) :=
+    conv((ph <-> ps) -> (ph -> ps), an_l(ph -> ps, ps -> ph));
+
+  theorem bi_r (ph ps: wff): (ph <-> ps) -> (ps -> ph) :=
+    conv((ph <-> ps) -> (ps -> ph), an_r(ph -> ps, ps -> ph));
+
+  theorem bi_ld (ph ps ch: wff) (h: ph -> (ps <-> ch)): ph -> ps -> ch :=
+    syl(; h, bi_l(ps, ch));
+
+  theorem bi_rd (ph ps ch: wff) (h: ph -> (ps <-> ch)): ph -> ch -> ps :=
+    syl(; h, bi_r(ps, ch));
+
+  theorem mpbid (ph ps ch: wff) (h1: ph -> ps) (h2: ph -> (ps <-> ch)): ph -> ch :=
+    mpd(; h1, bi_ld(; h2));
+
+  theorem mpbird (ph ps ch: wff) (h1: ph -> ch) (h2: ph -> (ps <-> ch)): ph -> ps :=
+    mpd(; h1, bi_rd(; h2));
+
+  theorem biid (ph: wff): ph <-> ph :=
+    ax_mp(; id(ph), ax_mp(; id(ph), bi_i(ph, ph)));
+
+  -- ---------------------------------------------------------------------------
+  -- 4. First-Order Quantifiers & Equality
+  -- ---------------------------------------------------------------------------
+
+  theorem al_im {x: set} (ph ps: wff x) (h: ph -> ps): (forall x, ph) -> (forall x, ps) :=
+    ax_mp(; ax_gen(x, ph -> ps; h), ax_4(x, ph, ps));
+
+  theorem al_imd {x: set} (ch: wff) (ph ps: wff x) (h: ch -> ph -> ps): ch -> (forall x, ph) -> (forall x, ps) :=
+    syl(; ax_5(x, ch), syl(; al_im(x, ch, ph -> ps; h), ax_4(x, ph, ps)));
+
+  theorem al_gd {x: set} (ch: wff) (ph: wff x) (h: ch -> ph): ch -> forall x, ph :=
+    syl(; ax_5(x, ch), al_im(x, ch, ph; h));
+
+  theorem ex_elim {x: set} (ph: wff x) (ps: wff) (h: ph -> ps): (exists x, ph) -> ps :=
+    let s1 := syl(; ax_5(x, ~ps), al_im(x, ~ps, ~ph; con3i(; h)));
+    conv((exists x, ph) -> ps, con1i(; s1));
+
+  theorem ex_elimd {x: set} (ch: wff) (ph: wff x) (ps: wff) (h: ch -> ph -> ps): ch -> (exists x, ph) -> ps :=
+    com12(; ex_elim(x, ph, ch -> ps; com12(; h)));
+
+  theorem ex_imd {x: set} (ch: wff) (ph ps: wff x) (h: ch -> ph -> ps): ch -> (exists x, ph) -> (exists x, ps) :=
+    let s1 := al_imd(x, ch, ~ps, ~ph; con3d(; h));
+    conv(ch -> (exists x, ph) -> (exists x, ps), con3d(; s1));
+
+  theorem al_not_to_not_ex {x: set} (ph: wff x): (forall x, ~ph) -> ~(exists x, ph) :=
+    conv((forall x, ~ph) -> ~(exists x, ph), notnot(forall x, ~ph));
+
+  theorem eqid (a: set): a = a :=
+    fresh y;
+    ax_mp(; ax_6(y, a), ex_elim(y, y = a, a = a; pm2_43i(; ax_7(y, a, a))));
+
+  theorem eqcom (a b: set): a = b -> b = a :=
+    ax_mp(; eqid(a), com12(; ax_7(a, b, a)));
+
+  theorem sp {x: set} (ph: wff x): (forall x, ph) -> ph :=
+    fresh y;
+    let s1 := ax_12(x, y, ~ph);
+    let s2 := syl6(; s1, syl(; al_im(x, x = y -> ~ph, ph -> ~(x = y); con2(x = y, ph)), ax_4(x, ph, ~(x = y))));
+    let n_al := conv(~(forall x, ~(x = y)), ax_6(x, y));
+    let kill := syl(; con3(forall x, ph, forall x, ~(x = y)), ax_mp(; n_al, mpcom(~(forall x, ~(x = y)), ~(forall x, ph))));
+    let s3 := syl6(x = y, ~ph, _, _; s2, kill);
+    let s4 := con4d(; s3);
+    let s5 := syl(; eqcom(y, x), s4);
+    ax_mp(; ax_6(y, x), ex_elim(y, y = x, (forall x, ph) -> ph; s5));
+
+  theorem ex_intro {x: set} (ph: wff x): ph -> exists x, ph :=
+    conv(ph -> exists x, ph, con2i(; sp(x, ~ph)));
+
+  theorem al_i_elim_d {x: set} (ch: wff x) (ph: wff x) (h: ch -> forall x, ph): ch -> ph :=
+    syl(; h, sp(x, ph));
+
+}

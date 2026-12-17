@@ -1,0 +1,194 @@
+-- =============================================================================
+-- Zet Standard Library 05: Tagged-Map Algebraic Structures, Weakest-Footprint
+-- Automatic Selection (`Z` vs `ZFC`), and Pluggable `Inacc1` Universe Gate
+-- =============================================================================
+
+import "04_numbers_hierarchy.zet";
+
+budget [FOL] {
+
+  -- ---------------------------------------------------------------------------
+  -- 1. Tagged-Map Extensible Algebraic Structures (zero diamond conflict!)
+  --    Tags (following set.mm's extensible-structure design):
+  --      0 = CARRIER, 1 = ADD, 2 = MUL, 3 = ZERO, 4 = ONE
+  -- ---------------------------------------------------------------------------
+  def has_carrier_tag (s c: set) {.t: set}: wff := exists t, is_zero(t) /\ maps_to(s, t, c);
+  def has_add_tag (s op: set) {.t: set}: wff := exists t, is_one(t) /\ maps_to(s, t, op);
+  def has_mul_tag (s op: set) {.t: set}: wff := exists t, is_two(t) /\ maps_to(s, t, op);
+  def has_zero_tag (s z: set) {.t: set}: wff := exists t, is_three(t) /\ maps_to(s, t, z);
+  def has_one_tag (s o: set) {.t: set}: wff := exists t, is_four(t) /\ maps_to(s, t, o);
+
+  def HasCarrier (s: set) {.c: set}: wff := exists c, has_carrier_tag(s, c);
+  def HasAdd (s: set) {.op: set}: wff := HasCarrier(s) /\ exists op, has_add_tag(s, op);
+  def HasMul (s: set) {.op: set}: wff := HasCarrier(s) /\ exists op, has_mul_tag(s, op);
+  def AddMonoid (s: set) {.z: set}: wff := HasAdd(s) /\ exists z, has_zero_tag(s, z);
+  def MulMonoid (s: set) {.o: set}: wff := HasMul(s) /\ exists o, has_one_tag(s, o);
+  -- Multiple inheritance: `CommSemiring` inherits BOTH `AddMonoid` and `MulMonoid`
+  -- reading the exact same `TAG_CARRIER = 0` slot — zero diamond conflict!
+  def CommSemiring (s: set): wff := AddMonoid(s) /\ MulMonoid(s);
+
+  soft_type HasCarrier;
+  soft_type HasAdd;
+  soft_type HasMul;
+  soft_type AddMonoid;
+  soft_type MulMonoid;
+  soft_type CommSemiring;
+
+  def has_add_field (s: set) {.op: set}: wff := exists op, has_add_tag(s, op);
+  def has_mul_field (s: set) {.op: set}: wff := exists op, has_mul_tag(s, op);
+  def has_zero_field (s: set) {.z: set}: wff := exists z, has_zero_tag(s, z);
+  def has_one_field (s: set) {.o: set}: wff := exists o, has_one_tag(s, o);
+
+  theorem has_add_sub_carrier (s: set): HasAdd(s) -> HasCarrier(s) :=
+    by { intro h; have hu : HasCarrier(s) /\ has_add_field(s) := by { exact h }; cases hu with hc ho; exact hc };
+
+  theorem has_mul_sub_carrier (s: set): HasMul(s) -> HasCarrier(s) :=
+    by { intro h; have hu : HasCarrier(s) /\ has_mul_field(s) := by { exact h }; cases hu with hc ho; exact hc };
+
+  theorem add_monoid_sub_add (s: set): AddMonoid(s) -> HasAdd(s) :=
+    by { intro h; have hu : HasAdd(s) /\ has_zero_field(s) := by { exact h }; cases hu with ha hz; exact ha };
+
+  theorem mul_monoid_sub_mul (s: set): MulMonoid(s) -> HasMul(s) :=
+    by { intro h; have hu : HasMul(s) /\ has_one_field(s) := by { exact h }; cases hu with hm ho; exact hm };
+
+  theorem semiring_sub_add_monoid (s: set): CommSemiring(s) -> AddMonoid(s) :=
+    by { intro h; cases h with ha hm; exact ha };
+
+  theorem semiring_sub_mul_monoid (s: set): CommSemiring(s) -> MulMonoid(s) :=
+    by { intro h; cases h with ha hm; exact hm };
+
+  cluster sub HasAdd <: HasCarrier by has_add_sub_carrier;
+  cluster sub HasMul <: HasCarrier by has_mul_sub_carrier;
+  cluster sub AddMonoid <: HasAdd by add_monoid_sub_add;
+  cluster sub MulMonoid <: HasMul by mul_monoid_sub_mul;
+  cluster sub CommSemiring <: AddMonoid by semiring_sub_add_monoid;
+  cluster sub CommSemiring <: MulMonoid by semiring_sub_mul_monoid;
+
+  -- Diamond resolution via `SB-STC`: deterministic, zero conflict!
+  theorem semiring_has_carrier (r: CommSemiring): HasCarrier(r) :=
+    by { soft_type };
+
+  theorem semiring_has_add_and_mul (r: CommSemiring): HasAdd(r) /\ HasMul(r) :=
+    by { split; { soft_type }; { soft_type } };
+
+  -- Carrier field identity across both parents (literal equality, zero coercion!)
+  theorem semiring_shared_carrier_tag (r: CommSemiring) (c: set) (hc: has_carrier_tag(r, c)):
+    HasAdd(r) /\ HasMul(r) /\ has_carrier_tag(r, c) :=
+    by { split; { split; { soft_type }; { soft_type } }; { exact hc } };
+
+  -- Predicates for the `Z` vs `ZFC` weakest-footprint & `Inacc1` demos
+  def has_choice_on (a: set) {.f .y .z .p: set}: wff :=
+    exists f, forall y, (y in a) -> (exists z, z in y) ->
+      exists! z, (z in y) /\ exists p, (p in f) /\ wopair(y, z, p);
+
+  def HasChoiceOrOmega (a: set): wff := has_choice_on(a) \/ ex_omega;
+  def TierA (a: set): wff := a = a;
+  def TierB (a: set): wff := a = a /\ ex_omega;
+  def TierC (a: set): wff := HasChoiceOrOmega(a);
+
+  -- Predicates for `Inacc1` Grothendieck universe gate
+  def HasGrothUniverse {.u: set}: wff := exists u, wgroth(u);
+  def HasUniverseOmega (u: set) {.w: set}: wff := exists w, (w in u) /\ winductive(w);
+
+  -- Pure FOL projection from Bourbaki/Grothendieck `wgroth(u)` (5th conjunct!)
+  theorem univ_contains_inductive (u: set): wgroth(u) -> HasUniverseOmega(u) :=
+    by {
+      intro hu;
+      have h : wgroth(u) := by { exact hu };
+      unfold wgroth at h;
+      cases h with h1234 h5;
+      have hw : HasUniverseOmega(u) := by { exact h5 };
+      exact hw;
+    };
+
+}
+
+-- -----------------------------------------------------------------------------
+-- 2. Weakest-Footprint Automatic Lemma Selection Demo (`Z` vs `ZFC`)
+-- -----------------------------------------------------------------------------
+
+-- Register the STRONGER (`ZFC`, uses `ax_ac`!) candidate FIRST with an `a_` prefix
+-- so both registration order AND alphabetical tie-breaking would choose `ZFC`!
+budget [ZFC] {
+  theorem a_choice_exists (a: set): has_choice_on(a) :=
+    fresh f y z p;
+    conv(has_choice_on(a), ax_ac(f, y, z, p, a));
+
+  theorem a_direct_zfc_ac (a: set): TierA(a) -> TierC(a) :=
+    by { intro ha; unfold TierC; left; exact a_choice_exists(a) };
+
+  cluster sub TierA <: TierC by a_direct_zfc_ac;
+
+  instance HasChoiceOrOmega_zfc by a_direct_zfc_ac;
+
+  @[simp] theorem a_simp_zfc (a: set): HasChoiceOrOmega(a) :=
+    by { left; exact a_choice_exists(a) };
+}
+
+-- Register the WEAKER (`Z`, 0 `ax_ac`!) 2-hop candidate SECOND with a `z_` prefix!
+budget [Z] {
+  theorem z_hop1_z (a: set): TierA(a) -> TierB(a) :=
+    by { intro ha; split; { exact ha }; { exact omega_mk } };
+
+  theorem z_hop2_fol (a: set): TierB(a) -> TierC(a) :=
+    by { intro hb; cases hb with ha ho; unfold TierC; right; exact ho };
+
+  cluster sub TierA <: TierB by z_hop1_z;
+  cluster sub TierB <: TierC by z_hop2_fol;
+
+  @[simp] theorem z_simp_z (a: set): HasChoiceOrOmega(a) :=
+    by { right; exact omega_mk };
+}
+
+-- Inside a `budget [ZFC]` block (where BOTH `a_direct_zfc_ac` and `z_hop1_z -> z_hop2_fol`
+-- are visible!), `SB-STC` MUST choose the weaker 2-hop `Z` path over the 1-hop `ZFC` shortcut!
+budget [ZFC] {
+  theorem demo_two_hop_z_beats_one_hop_zfc (a: set): TierA(a) -> TierC(a) :=
+    by { intro h; soft_type };
+
+  theorem demo_simp_picks_z_over_zfc (a: set): HasChoiceOrOmega(a) :=
+    by { simp };
+
+  -- Also verify `simp` uses pure FOL `simp_not_not` without touching `ax_ac`!
+  theorem demo_simp_fol_double_neg (ph: wff): ~~ph -> ph :=
+    by { simp };
+}
+
+-- -----------------------------------------------------------------------------
+-- 3. Pluggable `Inacc1` Grothendieck Universe Gate
+-- -----------------------------------------------------------------------------
+budget [Inacc1] {
+  theorem inacc1_universe_exists: HasGrothUniverse :=
+    fresh u;
+    conv(HasGrothUniverse, ax_inacc1(u));
+
+  cluster attr by inacc1_universe_exists;
+
+  theorem demo_inacc1_gate_via_cluster: HasGrothUniverse :=
+    by { soft_type };
+
+  theorem demo_inacc1_contains_omega: ex_inductive :=
+    by {
+      have hu : HasGrothUniverse := inacc1_universe_exists;
+      cases hu with u hgu;
+      have hio : HasUniverseOmega(u) := by { apply univ_contains_inductive(u); exact hgu };
+      cases hio with w hw;
+      cases hw with hwu hwind;
+      use w;
+      exact hwind;
+    };
+}
+
+-- -----------------------------------------------------------------------------
+-- 4. Independent Machine-Enforced Budgets (verified by BOTH zet AND Oracle 2!)
+-- -----------------------------------------------------------------------------
+assert_budget semiring_has_carrier              <= [FOL];
+assert_budget semiring_has_add_and_mul          <= [FOL];
+assert_budget semiring_shared_carrier_tag       <= [FOL];
+assert_budget univ_contains_inductive           <= [FOL];
+assert_budget a_direct_zfc_ac                   <= [ax_ac];
+assert_budget demo_two_hop_z_beats_one_hop_zfc  <= [ax_sep, ax_inf];
+assert_budget demo_simp_picks_z_over_zfc        <= [ax_sep, ax_inf];
+assert_budget demo_simp_fol_double_neg          <= [FOL];
+assert_budget demo_inacc1_gate_via_cluster      <= [ax_inacc1];
+assert_budget demo_inacc1_contains_omega        <= [ax_inacc1];

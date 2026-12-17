@@ -1,0 +1,55 @@
+name: Zet Zero-Trust CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Verify pinned vendor/mm0 and build tools/mm0-c
+        run: |
+          test "$(git -C vendor/mm0 rev-parse HEAD)" = "d2ba6e7d019bdd6134dd89b477becb7fc6e71e43"
+          cc -O2 -Wall -o tools/mm0-c vendor/mm0/mm0-c/main.c
+
+      - name: Verify frozen TCB SHA-256 digests and zero HashMap/HashSet in src/
+        run: |
+          (cd spec && sha256sum -c zet_zfc.sha256)
+          echo "a7fb984e9854f8fa116e8d69c6a8df033d7261d9b21a68754a06eec47346ea13  tools/audit_mmb_axioms.py" | sha256sum -c -
+          HM_COUNT="$(grep -rnE '\bHash(Map|Set)\b' src/ | grep -vcE '^[^:]+:[0-9]+:[[:space:]]*//' || true)"
+          test "${HM_COUNT}" -eq 0
+
+      - name: Run Phase 0/1 empirical & red-team spec verifier (11/11)
+        run: python3 tools/phase0_verify_spec.py
+
+      - name: Run Rust unit & integration tests (0 warnings)
+        env:
+          RUSTFLAGS: "-D warnings"
+        run: cargo test
+
+      - name: Build release binary
+        env:
+          RUSTFLAGS: "-D warnings"
+        run: cargo build --release
+
+      - name: Dual-Oracle verify full StdSet (sole zero-trust certification entrypoint)
+        run: |
+          ./target/release/zet verify stdlib/stdset.zet --cache-dir .zet-cache
+          ./target/release/zet verify stdlib/stdset.zet --cache-dir .zet-cache
+
+      - name: Verify VS Code extension syntax & VSIX packaging metadata
+        run: |
+          node --check editors/zet-vscode/extension.js
+          python3 tools/check_vsix_package.py --out /tmp/zet-lang.vsix
+
+      - name: Smoke-test reproducible benchmark runner (Zet only)
+        run: python3 benchmarks/run_benchmarks.py --runs 1 --warmup 0 --skip-lean
